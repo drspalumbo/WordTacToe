@@ -2653,12 +2653,12 @@ function doSpread() {
 }
 document.getElementById('spreadBtn').addEventListener('click', doSpread);
 
-// Shift toward an edge of the 6×6 board, 2048-style. Each press does the first
-// of these that applies:
+// Shift toward an edge of the 6×6 board. Rows move whole (columns, for a sideways
+// swipe), and a piece that spans rows ties them together into a band. Each swipe
+// does the first of these that applies:
 //   1. nothing touches that edge → everything steps one space;
-//   2. there are gaps → every piece slides until it hits the edge or another
-//      tile (pieces are rigid, so a piece stops as soon as any tile is blocked);
-//   3. already packed → the pieces touching the edge wrap (dropEdgePieces).
+//   2. the band touching the edge wraps to the far side (wrapEdgeBand).
+// Nothing falls into a gap on its own: an empty row travels with the rest.
 // One shift = one undo step.
 function doShiftAll(dr, dc) {
   if (state.busy) return;
@@ -2673,8 +2673,7 @@ function doShiftAll(dr, dc) {
 
   if (Math.max(...lines.flat()) < N - 1) {
     state.pieces.forEach((p, i) => { moves[i] = p.cells.map(c => step(c, 1)); });
-  } else if (!slideToEdge(pos, step, moves) &&
-             !dropEdgePieces(lines, pos, step, horiz, moves)) {
+  } else if (!wrapEdgeBand(lines, step, moves)) {
     playVerdict(state.pieces.flatMap(p => p.tiles.map(t => t.querySelector('.letter'))), false);
     setMsg('No room to wrap that way.', '');
     return;
@@ -2683,85 +2682,41 @@ function doShiftAll(dr, dc) {
   setMsg('');
 }
 
-// doShiftAll step 2: let every piece fall toward the edge one space at a time
-// until nothing can move. Fills `moves`; false if nothing moved (already packed).
-function slideToEdge(pos, step, moves) {
+// doShiftAll step 2: the band of rows touching the edge wraps to the far side.
+// Everything else moves toward the edge together, one space or as few more as it
+// takes to make room, and the band drops in from the far side until any of its
+// tiles meets a tile (never lower than the lowest of them). Fills `moves`; false
+// if the band is the whole board, or holds every tile and is too deep to land
+// clear of where it was (it would only step backwards).
+function wrapEdgeBand(lines, step, moves) {
   const N = 6;
-  const cur = state.pieces.map(p => p.cells.map(c => c.slice()));
-  const occ = new Map();
-  cur.forEach((cells, i) => cells.forEach(([r, c]) => occ.set(key(r, c), i)));
-  let moved = false, again = true;
-  while (again) {
-    again = false;
-    cur.forEach((cells, i) => {
-      const next = cells.map(c => step(c, 1));
-      const free = next.every(c => {
-        const o = occ.get(key(c[0], c[1]));
-        return pos(c) <= N - 1 && (o === undefined || o === i);
-      });
-      if (!free) return;
-      cells.forEach(([r, c]) => occ.delete(key(r, c)));
-      next.forEach(([r, c]) => occ.set(key(r, c), i));
-      cur[i] = next;
-      again = moved = true;
+  let top = N - 1;                             // the band is rows top..N-1
+  for (let grew = true; grew; ) {
+    grew = false;
+    lines.forEach(ls => {
+      const lo = Math.min(...ls);
+      if (Math.max(...ls) >= top && lo < top) { top = lo; grew = true; }
     });
   }
-  if (moved) cur.forEach((cells, i) => { moves[i] = cells; });
-  return moved;
-}
-
-// doShiftAll step 3, once everything is packed against the edge: only the pieces
-// touching the edge wrap. Each drops in from the far side until it sits snug
-// against the tiles already in its own rows or columns; everything else stays
-// put. Fills `moves`; false if a piece won't fit.
-function dropEdgePieces(lines, pos, step, horiz, moves) {
-  const N = 6;
-  const lane = ([r, c]) => horiz ? r : c;      // the row/column a tile travels along
-  const wraps = lines.map(ls => Math.max(...ls) === N - 1);
-  const stay = {};                             // lane -> nearest far-side tile that stays
-  const settle = (floor, cells) => cells.forEach(cell => {
-    const l = lane(cell);
-    floor[l] = Math.min(floor[l] === undefined ? Infinity : floor[l], pos(cell));
-  });
-  state.pieces.forEach((p, i) => {
-    if (wraps[i]) return;
-    settle(stay, p.cells);
-    moves[i] = p.cells.map(c => c.slice());
-  });
-  const ends = Object.values(stay);
-  if (!ends.length) return false;
-  const farEnd = Math.min(...ends);            // for lanes with nothing else in them
-
-  // Pieces land one at a time, so order matters: a tall piece placed first can
-  // take the spot a short one needed. Try pieces nearest the edge first, then
-  // deepest-reaching first, then any other order, and use the first that fits.
-  const wrapping = state.pieces.map((p, i) => i).filter(i => wraps[i]);
-  const reach = i => Math.min(...lines[i]);
-  const tryOrder = order => {
-    const floor = Object.assign({}, stay), placed = {};
-    for (const i of order) {
-      const cells = state.pieces[i].cells;
-      const d = Math.max(...cells.map(cell => {
-        const f = floor[lane(cell)];
-        return pos(cell) - (f === undefined ? farEnd : f) + 1;
-      }));
-      const moved = cells.map(c => step(c, -d));
-      if (moved.some(c => pos(c) < 0)) return null;
-      placed[i] = moved;
-      settle(floor, moved);
-    }
-    return placed;
-  };
-  const orders = [wrapping.slice().sort((a, b) => reach(b) - reach(a)),
-                  wrapping.slice().sort((a, b) => reach(a) - reach(b))];
-  const perms = arr => arr.length <= 1 ? [arr] :
-    arr.flatMap((x, k) => perms(arr.filter((_, j) => j !== k)).map(rest => [x, ...rest]));
-  if (wrapping.length <= 6) orders.push(...perms(wrapping));
-  for (const order of orders) {
-    const placed = tryOrder(order);
-    if (placed) { Object.assign(moves, placed); return true; }
+  if (top === 0) return false;
+  const band = lines.map(ls => Math.min(...ls) >= top);
+  const at = (i, d) => state.pieces[i].cells.map(c => step(c, d));
+  const rest = lines.flatMap((ls, i) => band[i] ? [] : ls);
+  if (!rest.length && 2 * (N - top) > N) return false;
+  for (let k = 1; ; k++) {
+    const occ = new Set();
+    state.pieces.forEach((p, i) => { if (!band[i]) at(i, k).forEach(([r, c]) => occ.add(key(r, c))); });
+    // d = how far the band moves toward the edge: -top puts its first row on the far
+    // edge; its last row may go no lower than the lowest tile of the rest
+    const floor = rest.length ? Math.max(...rest) + k : N - 1 - top;
+    const fits = d => N - 1 + d <= floor && state.pieces.every((p, i) =>
+      !band[i] || at(i, d).every(([r, c]) => !occ.has(key(r, c))));
+    let d = -top;
+    if (!fits(d)) continue;
+    while (fits(d + 1)) d++;
+    state.pieces.forEach((p, i) => { moves[i] = at(i, band[i] ? d : k); });
+    return true;
   }
-  return false;
 }
 
 // Internal only (no UI): kept so tooling/tests can view the packed 4×4 window.
