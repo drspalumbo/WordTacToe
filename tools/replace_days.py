@@ -25,6 +25,13 @@ With --solve, scores come from solvescore.py (a predicted solve time), there's n
 domino preference, and a puzzle with fewer than 6 single tiles counts one repeated
 word per missing single (Dave, Nov 21: too much of the board was locked in ominos);
 only Sundays may have 8+ singles.
+Also with --solve (Dec 2026), two more preferences, both costs and never rules:
+  aim     each weekday aims at the predicted time of Nov 30-Dec 6, the week Dave
+          called solid (AIM_MIN), not just anywhere in its band; and a week that has
+          run easy so far leans the next day harder, and the other way round.
+  corners an L piece with its bend in a corner costs a little only while the last
+          two weeks are over CORNER_SHARE of Ls in corners (players noticed the Ls
+          nearly always went there; ~24% would happen by chance).
 """
 import datetime, glob, json, pickle, re, sys
 from collections import Counter
@@ -47,10 +54,15 @@ WINDOW, WINDOW_MAX, MAX_USES = 30, 2, 8
 GAP = {0: 14, 4: 30, 8: 60, 16: 120}             # word points -> fewest days between uses
 NEAR = 60                                        # and a softer preference beyond that
 SAME_SPOT = {0: 1, 4: 2, 8: 4, 16: 8}            # word points -> cost of reusing a word's spot
+AIM_MIN = {0: 1.5, 1: 5.4, 2: 2.8, 3: 9.4, 4: 5.6, 5: 6.0, 6: 14.4}   # Mon..Sun, predicted minutes, Nov 30-Dec 6
+AIM_W = float(sys.argv[sys.argv.index('--aim') + 1]) if '--aim' in sys.argv else 0.15   # per score point off
+CORNER_SHARE, CORNER_DAYS = 0.3, 14
+CORNER_W = float(sys.argv[sys.argv.index('--corner') + 1]) if '--corner' in sys.argv else 2.0  # per L over the share
 
 import generate, wordpoints, piecescore, solvescore
 words_of = wordpoints.words_of
 multiset = lambda g: ''.join(sorted(''.join(g)))
+corner_ls = lambda p: generate.corner_ls([pc['cells'] for pc in p['pieces']])   # (Ls, in corners)
 singles = lambda p: sum(1 for pc in p['pieces'] if len(pc['cells']) == 1)
 dominoes = lambda p: sum(1 for pc in p['pieces'] if len(pc['cells']) == 2)
 
@@ -67,8 +79,9 @@ ms_taken = {multiset(g) for g in taken}
 pool, seen = [], set()
 for path in sorted(glob.glob('pool*.pkl')):
     for p in pickle.load(open(path, 'rb')):
-        g = tuple(p['solution'])
-        if g in seen or g in taken or multiset(g) in ms_taken or p.get('numSolutions') != 1:
+        g = tuple(p['solution'])                 # a grid may come cut two ways (newpuzzles_cuts.py)
+        cut = (g, str([pc['cells'] for pc in p['pieces']]))
+        if cut in seen or g in taken or multiset(g) in ms_taken or p.get('numSolutions') != 1:
             continue
         if not generate.distinct8(list(g)) or not generate.pieces_are_clean(p['solution'], [c['cells'] for c in p['pieces']]):
             continue
@@ -76,10 +89,11 @@ for path in sorted(glob.glob('pool*.pkl')):
             continue
         if len(generate.count_solutions(list(g), [[tuple(c) for c in pc['cells']] for pc in p['pieces']])) != 1:
             continue
-        seen.add(g); pool.append(wordpoints.rescore(p))
+        seen.add(cut); pool.append(wordpoints.rescore(p))
 if SOLVE:                                        # ~80 ms each the first time; cached after
     pool = [solvescore.rescore(p) for p in pool]
     solvescore.save_cache()
+AIM = {wd: solvescore.score_for(m) for wd, m in AIM_MIN.items()}
 
 def spots_map(exclude):                          # word -> every spot it's been an answer in
     m = {}
@@ -95,7 +109,8 @@ def uses_map(exclude):                           # word -> days it's an answer, 
         for w in words_of(p['solution']): m.setdefault(w, []).append(d)
     return m
 
-targets = [n - 1 for n in DAYS]
+targets = [n - 1 for n in DAYS if n - 1 not in SPECIAL]   # a special day's slot isn't shown: leave it
+S0 = list(S)
 for k, d in enumerate(targets):
     todo = set(targets[k:])                      # days already replaced count; the rest don't yet
     used = uses_map(todo)
@@ -135,7 +150,21 @@ for k, d in enumerate(targets):
                          for e in used.get(w, []) if abs(e - d) < NEAR)
     same = lambda p: sum(SAME_SPOT[wordpoints.points(w)] for w, sp in wordpoints.spots(p['solution']).items()
                          if sp & spot.get(w, set()))
-    best = min(cands, key=lambda p: (reuse(p) + extra(p) + near(p) + same(p), abs(p['difficulty'] - mid)))
+    aim = lambda p: 0
+    corners = lambda p: 0
+    if SOLVE:
+        # aim at that weekday's time from the solid week, plus half of how far this
+        # week has run off its aims so far (an easy Tuesday leans Wednesday harder)
+        week = [e for e in range(d - wd, d) if e not in SPECIAL]
+        carry = sum(S[e]['difficulty'] - AIM[(EPOCH + datetime.timedelta(days=e)).weekday()] for e in week)
+        aim = lambda p: AIM_W * abs(p['difficulty'] - AIM[wd] + carry / 2)
+        # corner Ls cost only the part that pushes the last two weeks over the share
+        recent = [corner_ls(S[e]) for e in range(max(0, d - CORNER_DAYS), d) if e not in SPECIAL]
+        n0, c0 = sum(x for x, _ in recent), sum(y for _, y in recent)
+        over = lambda n, c: max(0.0, c - CORNER_SHARE * n)
+        corners = lambda p: CORNER_W * (over(n0 + corner_ls(p)[0], c0 + corner_ls(p)[1]) - over(n0, c0))
+    best = min(cands, key=lambda p: (reuse(p) + extra(p) + near(p) + same(p) + aim(p) + corners(p),
+                                     abs(p['difficulty'] - mid)))
     pool.remove(best); ms_taken.add(multiset(best['solution']))
     S[d] = best
     print(f"#{d + 1} ({EPOCH + datetime.timedelta(days=d):%a %b %d}): replaced; score {best['difficulty']} ({best['stars']} star)"
@@ -144,6 +173,23 @@ for k, d in enumerate(targets):
 for n in RESCORE:                                # kept puzzles, restamped with the piece score
     S[n - 1] = (solvescore if SOLVE else piecescore).rescore(S[n - 1])
     print(f"#{n} ({EPOCH + datetime.timedelta(days=n - 1):%a %b %d}): kept; score {S[n - 1]['difficulty']} ({S[n - 1]['stars']} star)")
+if SOLVE and targets:                            # before and after, a week at a time (counts only)
+    def summary(P, label):
+        ds = [d for d in range(min(targets), max(targets) + 1) if d not in SPECIAL]
+        n = sum(corner_ls(P[d])[0] for d in ds); c = sum(corner_ls(P[d])[1] for d in ds)
+        mins = [P[d]['difficulty_raw'].get('minutes') or solvescore.rescore(P[d])['difficulty_raw']['minutes'] for d in ds]
+        off = [P[d]['difficulty'] - AIM[(EPOCH + datetime.timedelta(days=d)).weekday()] for d in ds]
+        weeks = {}
+        for d, m in zip(ds, mins): weeks.setdefault((d - (EPOCH + datetime.timedelta(days=d)).weekday()) // 7, []).append(m)
+        full = [sum(v) for v in weeks.values() if len(v) == 7]
+        uses = Counter(w for d, p in enumerate(P) if d not in SPECIAL for w in words_of(p['solution']))
+        print(f'  {label}: repeated answer words over the season {sum(v - 1 for v in uses.values())}')
+        print(f'  {label}: Ls in corners {c}/{n} ({c / max(1, n):.0%}); score off its aim: median '
+              f'{sorted(map(abs, off))[len(off) // 2]}, mean {sum(off) / len(off):+.1f}; '
+              f'full weeks {min(full):.0f}-{max(full):.0f} min (solid week: {sum(AIM_MIN.values()):.0f})')
+    print('summary over the replaced days:')
+    summary(S0, 'before')
+    summary(S, 'after ')
 if DRY:
     print('dry run: nothing written')
 else:

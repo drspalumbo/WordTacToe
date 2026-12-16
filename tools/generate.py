@@ -152,6 +152,34 @@ def pieces_are_clean(grid, pieces):
     return not any(run in blocked for p in pieces if len(p) > 1
                    for run in piece_runs(grid, p))
 
+# ---------------------------------------------------------- corner Ls
+# Dec 2026, player feedback: the L pieces nearly always sat in a corner. They did
+# (bend in a board corner: 74% of 3-tile Ls and 92% of 4-tile Ls on #1-#69, against
+# ~24% straight from fuse()), because a corner L leaves few other places to go, so
+# those puzzles pass the one-solution check far more often. The pickers lean
+# against them a little; it's a preference, not a rule.
+CORNERS = {(0, 0), (0, 3), (3, 0), (3, 3)}
+
+def l_bend(cells):
+    """The bend of a 3- or 4-tile L piece, or None if it isn't one (T, S, line, square...)."""
+    cs = {tuple(c) for c in cells}
+    if len(cs) not in (3, 4):
+        return None
+    rs = {r for r, _ in cs}; cl = {c for _, c in cs}
+    if sorted((len(rs), len(cl))) != ([2, 2] if len(cs) == 3 else [2, 3]):
+        return None
+    for r, c in cs:
+        nb = [(r + dr, c + dc) for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)) if (r + dr, c + dc) in cs]
+        # turns here, one arm each way, and every tile is on an arm (an L, not a T or S)
+        if len(nb) == 2 and nb[0][0] != nb[1][0] and all(a == r or b == c for a, b in cs):
+            return (r, c)
+    return None
+
+def corner_ls(pieces):
+    """(L pieces, how many of them have their bend in a corner of the 4x4)."""
+    bends = [b for b in map(l_bend, pieces) if b]
+    return len(bends), sum(b in CORNERS for b in bends)
+
 # ------------------------------------------------------- solution counting
 def normalize(cells):
     r0 = min(r for r, _ in cells)
