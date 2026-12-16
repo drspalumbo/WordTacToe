@@ -55,7 +55,7 @@ GAP = {0: 14, 4: 30, 8: 60, 16: 120}             # word points -> fewest days be
 NEAR = 60                                        # and a softer preference beyond that
 SAME_SPOT = {0: 1, 4: 2, 8: 4, 16: 8}            # word points -> cost of reusing a word's spot
 AIM_MIN = {0: 1.5, 1: 5.4, 2: 2.8, 3: 9.4, 4: 5.6, 5: 6.0, 6: 14.4}   # Mon..Sun, predicted minutes, Nov 30-Dec 6
-AIM_W = float(sys.argv[sys.argv.index('--aim') + 1]) if '--aim' in sys.argv else 0.15   # per score point off
+AIM_W = float(sys.argv[sys.argv.index('--aim') + 1]) if '--aim' in sys.argv else 0.3    # per score point off
 CORNER_SHARE, CORNER_DAYS = 0.3, 14
 CORNER_W = float(sys.argv[sys.argv.index('--corner') + 1]) if '--corner' in sys.argv else 2.0  # per L over the share
 
