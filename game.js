@@ -2235,6 +2235,15 @@ function restoreProgress() {
 // phones can kill a backgrounded page without warning, so write on the way out
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushProgress(); });
 window.addEventListener('pagehide', flushProgress);
+// The puzzles load once, with the page, but the day comes from the clock. A tab
+// left open for days (Safari resumes it rather than reloading) would show a new
+// day from an old puzzle file: after the Dec 16 2026 re-pick, ~1 play in 8 of the
+// changed days got the old puzzle. So a page coming back on a new day reloads;
+// its progress was written when it was hidden.
+const LOADED_DAY = dayIndex();
+const reloadIfNewDay = () => { if (!NOSAVE && dayIndex() !== LOADED_DAY) location.reload(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) reloadIfNewDay(); });
+window.addEventListener('pageshow', e => { if (e.persisted) reloadIfNewDay(); });   // back/forward cache
 
 // ---------------------------------------------------------------- theme
 // Follows the phone's light/dark setting until the player picks one with the
