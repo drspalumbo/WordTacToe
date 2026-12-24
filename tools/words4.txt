@@ -303,8 +303,6 @@ core
 cork
 corn
 cost
-cosy
-cote
 cots
 coup
 cove
@@ -727,7 +725,6 @@ hare
 harm
 harp
 hash
-hast
 hate
 hats
 haul
@@ -770,7 +767,6 @@ hire
 hiss
 hits
 hive
-hoar
 hoax
 hobo
 hock
@@ -946,7 +942,6 @@ leaf
 leak
 lean
 leap
-lech
 leek
 leer
 left

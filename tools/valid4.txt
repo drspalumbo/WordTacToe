@@ -336,7 +336,6 @@ coif
 coil
 coin
 coir
-coke
 cola
 cold
 cole
@@ -359,7 +358,6 @@ core
 cork
 corn
 cost
-cosy
 cote
 cots
 coup
@@ -1529,7 +1527,6 @@ pope
 pops
 pore
 pork
-porn
 port
 pose
 posh
@@ -1597,7 +1594,6 @@ rams
 rang
 rank
 rant
-rape
 raps
 rapt
 rare
@@ -2001,7 +1997,6 @@ tiny
 tipi
 tips
 tire
-tits
 toad
 toed
 toes
@@ -2025,7 +2020,6 @@ tops
 tore
 torn
 tort
-tory
 tosh
 toss
 tote
@@ -2172,7 +2166,6 @@ what
 when
 whet
 whey
-whig
 whim
 whip
 whir
