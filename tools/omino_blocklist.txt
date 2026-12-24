@@ -1,6 +1,7 @@
 # Words a multi-tile piece (omino) must not spell. Each straight run of a piece's
 # tiles (left to right, top to bottom) is compared whole: a piece reading ASS is
-# rejected, one reading PASS or MASS is fine. One entry per line; # starts a comment.
+# rejected, one reading PASS or MASS is fine. So is every path of 3+ tiles that
+# bends round the piece, read from either end (an L reading S-L-U-T, Dec 2026). One entry per line; # starts a comment.
 # Used by generate.pieces_are_clean() (newpuzzles.py, generate.py, pick.py).
 
 # short words

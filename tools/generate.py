@@ -127,7 +127,8 @@ def fuse(sizes):
 # ---------------------------------------------------------- clean ominos
 # A multi-tile piece shouldn't spell anything rude: a straight run of its tiles
 # (left to right, top to bottom) may not read exactly as a word in
-# omino_blocklist.txt. Longer runs that merely contain one (PASS, MASS) are fine.
+# omino_blocklist.txt, and nor may a path that bends round the piece, read either
+# way (piece_paths). Longer runs that merely contain one (PASS, MASS) are fine.
 BLOCKLIST = [w for w in (l.split('#')[0].strip().lower() for l in
              open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'omino_blocklist.txt')))
              if w]
@@ -147,10 +148,27 @@ def piece_runs(grid, cells):
             runs.append(s)
     return runs
 
+def piece_paths(grid, cells):
+    """Every path of 3+ tiles through a piece, one adjacent tile to the next,
+    that turns somewhere, as text, read from either end. Dec 2026: an L piece
+    read S-L-U-T down and round its bend; the straight runs alone missed it."""
+    cs = set(map(tuple, cells))
+    out = []
+    def walk(path):
+        if len(path) >= 3 and len({r for r, _ in path}) > 1 and len({c for _, c in path}) > 1:
+            out.append(''.join(grid[r][c] for r, c in path))
+        r, c = path[-1]
+        for n in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+            if n in cs and n not in path:
+                walk(path + [n])
+    for start in cs:
+        walk([start])
+    return out
+
 def pieces_are_clean(grid, pieces):
     blocked = set(BLOCKLIST)
-    return not any(run in blocked for p in pieces if len(p) > 1
-                   for run in piece_runs(grid, p))
+    return not any(w in blocked for p in pieces if len(p) > 1
+                   for w in piece_runs(grid, p) + piece_paths(grid, p))
 
 # ---------------------------------------------------------- corner Ls
 # Dec 2026, player feedback: the L pieces nearly always sat in a corner. They did

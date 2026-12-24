@@ -186,7 +186,8 @@ if SOLVE and targets:                            # before and after, a week at a
         print(f'  {label}: repeated answer words over the season {sum(v - 1 for v in uses.values())}')
         print(f'  {label}: Ls in corners {c}/{n} ({c / max(1, n):.0%}); score off its aim: median '
               f'{sorted(map(abs, off))[len(off) // 2]}, mean {sum(off) / len(off):+.1f}; '
-              f'full weeks {min(full):.0f}-{max(full):.0f} min (solid week: {sum(AIM_MIN.values()):.0f})')
+              + (f'full weeks {min(full):.0f}-{max(full):.0f} min (solid week: {sum(AIM_MIN.values()):.0f})'
+                 if full else 'no full weeks replaced'))
     print('summary over the replaced days:')
     summary(S0, 'before')
     summary(S, 'after ')
