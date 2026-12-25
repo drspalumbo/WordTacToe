@@ -2773,9 +2773,16 @@ function renderDaily() {
     `<b>#${shownDay() + 1}</b> · ${date}` +
     (!back && seasonOver() ? ' · last one for now' : '') +
     (back ? '<button class="day-nav" id="dayNext" aria-label="Back to today’s puzzle">›</button>' : '');
-  dailyLines = {
+  const shortDate = day.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  // a calendar puzzle keeps its title in the line (the intro card shows only once);
+  // tapping it brings the card back
+  const P = PUZZLES[puzzleForDay(shownDay())];
+  if (P && P.scheduled && P.title) {
+    const name = `<button class="day-title" id="dayInfo"><b>${escHtml(P.title)}</b></button>`;
+    dailyLines = { full: line(name + ' · ' + shortDate), short: line(name) };
+  } else dailyLines = {
     full: line(day.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })),
-    short: line(day.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })),
+    short: line(shortDate),
   };
   fitDailyLine();
 }
@@ -2797,6 +2804,7 @@ function fitDailyLine() {
 window.addEventListener('resize', fitDailyLine);
 document.getElementById('dailyLine').addEventListener('click', e => {
   if (e.target.closest('#customInfo')) { showIntro(); return; }
+  if (e.target.closest('#dayInfo')) { showIntro(PUZZLES[puzzleForDay(shownDay())]); return; }
   const b = e.target.closest('.day-nav');
   if (!b || state.busy) return;
   state.dayBack = b.id === 'dayPrev';
