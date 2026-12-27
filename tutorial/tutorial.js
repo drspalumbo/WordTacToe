@@ -67,6 +67,7 @@ slot.appendChild(bubble);
 document.getElementById('boardWrap').before(slot);
 const nav = document.createElement('div');
 nav.id = 'tutNav';
+nav.dataset.keepMenu = '1';
 nav.innerHTML = '<button class="btn" id="tutBack">‹ Back</button>' +
                 '<button class="btn" id="tutEnd">End tutorial</button>' +
                 '<button class="btn" id="tutNext">Next ›</button>';
@@ -122,24 +123,116 @@ function countBoard(h) {
 }
 
 // --------------------------------------------------- the bubble and its taps
-let onBubble = null;
-bubble.addEventListener('click', e => {
-  if (e.target.closest('a, button')) return;
-  if (onBubble) { const f = onBubble; onBubble = null; f(); }
-});
-// text: a string or a list of paragraphs. more: wait for a tap on the bubble.
-// buttons: [{label, href, primary}]
-function say(text, { more = false, buttons = null } = {}) {
+// The bubble talks about one thing at a time and points at it. say()'s options:
+//   more     wait for a tap on the bubble (or Next) before going on
+//   at       what it's about, for the tail to point at: an element's id, an element,
+//            a board cell [row, col] (or between cells), or a function giving one
+//   float    sit beside that, above or below it (where there's room), not in the
+//            bubble's own place above the board
+//   lit      lines of the 4×4 (0–3 rows, 4–7 columns) to keep bright; the rest fades
+//   spot     like at: everything but this darkens
+//   buttons  [{label, href, primary}]
+let onBubble = null, said = {};
+function advance() {
+  if (!onBubble) return false;
+  const f = onBubble; onBubble = null; updateNav(); f();
+  return true;
+}
+bubble.addEventListener('click', e => { if (!e.target.closest('a, button')) advance(); });
+function say(text, o = {}) {
+  said = o;
   const t = bubble.querySelector('.tb-text');
   t.innerHTML = (Array.isArray(text) ? text : [text]).map(p => `<p>${p}</p>`).join('');
   const b = bubble.querySelector('.tb-buttons');
-  b.hidden = !buttons;
-  b.innerHTML = (buttons || []).map(x =>
+  b.hidden = !o.buttons;
+  b.innerHTML = (o.buttons || []).map(x =>
     `<a class="btn ${x.primary ? 'primary' : 'ghost'}" href="${x.href}">${x.label}</a>`).join('');
-  bubble.classList.toggle('more', more);
+  bubble.classList.toggle('more', !!o.more);
   onBubble = null;
+  light(o.lit);
+  spot(o.spot);
+  place();
+  setTimeout(() => { if (said === o) { place(); spot(o.spot); } }, 380);   // after a drawer or menu has moved
   if (t.animate) t.animate([{ opacity: 0, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }],
                            { duration: 260, easing: 'ease-out' });
+}
+function rectOf(x) {
+  if (typeof x === 'function') x = x();
+  if (typeof x === 'string') x = document.getElementById(x);
+  if (Array.isArray(x)) {                          // a board cell
+    const b = board.getBoundingClientRect(), [r, c] = x;
+    return { left: b.left + c * S, top: b.top + r * S, right: b.left + (c + 1) * S, bottom: b.top + (r + 1) * S,
+             width: S, height: S };
+  }
+  return x && x.getBoundingClientRect ? x.getBoundingClientRect() : null;
+}
+// where a line's verdict mark sits: past the end of a row, below a column
+const markOf = i => i < 4 ? [i + 1, 5] : [5, i - 3];
+function place() {
+  const r = rectOf(said.at);
+  bubble.classList.remove('float', 'tail-up', 'tail-down', 'tail-right');
+  ['left', 'top', 'width', '--tail-x', '--tail-y'].forEach(k => bubble.style.removeProperty(k));
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  if (!said.float) {
+    // in its place above the board: sitting on the board, under what it's about (or centred)
+    const sl = slot.getBoundingClientRect(), w = bubble.offsetWidth, h = bubble.offsetHeight;
+    const x = r ? r.left + r.width / 2 - sl.left - w / 2 : (sl.width - w) / 2;
+    const room = parseFloat(bubble.style.maxWidth) || sl.width;   // (step 7 keeps it clear of the menu)
+    bubble.style.left = clamp(x, 0, room - w) + 'px';
+    // something off to the side (the menu): level with it, so the tail can point across
+    const side = r && r.left + r.width / 2 > sl.left + room;
+    bubble.style.top = (side ? clamp(r.top + r.height / 2 - sl.top - h / 2, 0, Math.max(0, sl.height - h))
+                             : Math.max(0, sl.height - h)) + 'px';
+  }
+  if (!r) return;
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  if (said.float) {
+    bubble.classList.add('float');
+    const w = Math.min(bubble.offsetWidth, 340, innerWidth - 24);
+    bubble.style.width = w + 'px';
+    const h = bubble.offsetHeight, left = clamp(cx - w / 2, 12, innerWidth - w - 12);
+    const room = { up: r.top - 8, down: innerHeight - r.bottom - 8 };
+    const above = room.up >= h + 14 && (room.up >= room.down || room.down < h + 14);
+    bubble.style.left = left + 'px';
+    bubble.style.top = clamp(above ? r.top - 14 - h : r.bottom + 14, 8, innerHeight - h - 8) + 'px';
+    bubble.classList.add(above ? 'tail-down' : 'tail-up');
+    bubble.style.setProperty('--tail-x', clamp(cx - left, 22, w - 22) + 'px');
+    return;
+  }
+  const b = bubble.getBoundingClientRect();
+  if (cx > b.right - 4) {                          // off to the side (the menu)
+    bubble.classList.add('tail-right');
+    bubble.style.setProperty('--tail-y', clamp(cy - b.top, 18, b.height - 18) + 'px');
+  } else {
+    bubble.classList.add(cy < b.top ? 'tail-up' : 'tail-down');
+    bubble.style.setProperty('--tail-x', clamp(cx - b.left, 22, b.width - 22) + 'px');
+  }
+}
+const replace = () => { place(); spot(said.spot); };
+window.addEventListener('resize', () => setTimeout(replace, 0));
+document.getElementById('drawer').addEventListener('transitionend', replace);   // the word bank has moved
+// lines of the 4×4 stay bright (their tiles, marks and ✓/✗/★), the rest fades
+function light(lines) {
+  board.classList.toggle('tut-dim', !!lines);
+  const lit = new Set();
+  (lines || []).forEach(i => lineCells(i).forEach(([r, c]) => {
+    const h = at(r + 1, c + 1); if (h) lit.add(state.pieces[h.pi].tiles[h.ci]);
+  }));
+  board.querySelectorAll('.tile').forEach(el => el.classList.toggle('tut-lit', lit.has(el)));
+  board.querySelectorAll('.scribble').forEach(el => el.classList.toggle('tut-lit', !!lines && lines.includes(+el.dataset.line)));
+  badgePool.forEach((el, i) => el && el.classList.toggle('tut-lit', !!lines && lines.includes(i)));
+}
+// a spotlight: the screen darkens around one thing
+const spotEl = document.createElement('div');
+spotEl.className = 'tut-spot';
+document.body.appendChild(spotEl);
+function spot(x) {
+  const r = x ? rectOf(x) : null;
+  spotEl.classList.toggle('on', !!r);
+  if (!r) return;
+  const pad = 7;
+  Object.assign(spotEl.style, { left: (r.left - pad) + 'px', top: (r.top - pad) + 'px',
+    width: (r.width + 2 * pad) + 'px', height: (r.height + 2 * pad) + 'px' });
 }
 
 // ----------------------------------------------------------- running a step
@@ -154,7 +247,13 @@ function runner() {
   return {
     wait: ms => guard(new Promise(res => setTimeout(res, ms))),
     // say it, and with more: true, wait for the tap
-    say: (text, o = {}) => { say(text, o); return o.more ? guard(new Promise(res => { onBubble = res; })) : guard(Promise.resolve()); },
+    say: (text, o = {}) => {
+      say(text, o);
+      if (!o.more) { updateNav(); return guard(Promise.resolve()); }
+      const p = guard(new Promise(res => { onBubble = res; }));
+      updateNav();
+      return p;
+    },
     action: (...kinds) => until(e => e.type === 'action' && (!kinds.length || kinds.includes(e.kind))),
     win: () => until(e => e.type === 'win'),
     checked: () => until(e => e.type === 'checked'),
@@ -176,10 +275,11 @@ function go(n, from = step) {
   if (state.busy) return;
   n = Math.max(1, Math.min(LAST, n | 0 || 1));
   step = n;
-  waiters = []; onBubble = null;
-  cancelScore(); clearRings(); clearPulses(); lock(false);
+  waiters = []; onBubble = null; said = {};
+  cancelScore(); clearRings(); clearPulses(); lock(false); light(null); spot(null); place();
+  document.querySelectorAll('.tut-dot').forEach(el => el.remove());
   setSelected(null); clearGhost(); clearBadges(); clearScribbles();
-  setMenu(false); bubble.style.right = '';
+  setMenu(false); bubble.style.maxWidth = '';
   const d = document.getElementById('drawer');
   d.classList.remove('open', 'peek', 'short');
   document.getElementById('drawerTab').setAttribute('aria-expanded', 'false');
@@ -187,8 +287,8 @@ function go(n, from = step) {
   document.title = `Danagram Tutorial ${n}: ${STEPS[n].title}`;
   if (location.hash !== '#' + n) history.replaceState(null, '', location.pathname + location.search + '#' + n);
   document.getElementById('tutBack').disabled = n === 1;
-  document.getElementById('tutNext').disabled = n === LAST;
   const t = runner();
+  updateNav();
   STEPS[n].run(t, from).catch(e => { if (e !== STOP) throw e; });
 }
 // which parts of the game a step shows
@@ -200,7 +300,9 @@ function show({ drawer = false, buttons = false, menu = false } = {}) {
   HOOKS.noScore = !drawer;
 }
 document.getElementById('tutBack').addEventListener('click', () => go(step - 1));
-document.getElementById('tutNext').addEventListener('click', () => go(step + 1));
+// Next reads on first: the next line of this step, if one is waiting; then the next step
+document.getElementById('tutNext').addEventListener('click', () => { if (!advance()) go(step + 1); });
+function updateNav() { document.getElementById('tutNext').disabled = step === LAST && !onBubble; }
 document.getElementById('tutEnd').addEventListener('click', () => { location.href = TODAY; });
 window.addEventListener('hashchange', () => {
   const n = parseInt(location.hash.slice(1), 10);
@@ -342,7 +444,8 @@ async function stepMoving(t, from) {
     [{ transform: el.style.transform + ' scale(.4)', opacity: 0 }, { transform: el.style.transform, opacity: 1 }],
     { duration: 380, delay: 120 + i * 90, easing: 'cubic-bezier(.3,1.4,.5,1)', fill: 'backwards' })));
   t.say('Go ahead and try moving tiles around to make a <b>WORD</b>. Tap or drag tiles to move them ' +
-        'around. Tiles can never be rotated, just moved. (That makes it easier, not harder, trust me!)');
+        'around. Tiles can never be rotated, just moved. (That makes it easier, not harder, trust me!)',
+        { at: [1, 2.5] });
   await t.wait(1600);
   ring('taps', [state.pieces[0].cells[0], [1, 1]]);       // tap the W, then the first square
   const spelled = () => {
@@ -387,35 +490,55 @@ async function stepWords(t, from) {
   await t.wait(900);
   t.say('Now just keep doing that to solve the puzzle!');
   // the first new word: the game's scoring waits while this shows it off
-  let found = null;
-  while (!found) {
-    await t.action();
-    await t.wait(260);                                 // let the tiles land
-    targetLines().forEach((w, i) => { if (!found && w && WORDSET.has(w) && !h.seen.includes(w)) found = { w, i }; });
-  }
+  const newWord = () => {
+    let f = null;
+    targetLines().forEach((w, i) => { if (!f && w && WORDSET.has(w) && !h.seen.includes(w)) f = { w, i }; });
+    return f;
+  };
+  let found;
+  while (!(found = newWord())) { await t.action(); await t.wait(260); }   // (let the tiles land)
   lock(true);
   const W = found.w.toUpperCase();
   playVerdict(lineEls(found.i), true);
   await t.say(`Nice! You spelled <b>${W}</b>! I won’t tell you yet if that’s in today’s solution, ` +
-              'but it will go into your word bank', { more: true });
+              'but it will go into your word bank', { more: true, lit: [found.i], at: markOf(found.i) });
   h.seen.push(found.w); h.found.unshift(found.w);
   root.classList.remove('tut-nodrawer');
   const d = document.getElementById('drawer');
   d.classList.add('open');
   document.getElementById('drawerTab').setAttribute('aria-expanded', 'true');
   renderWordLists(found.w);
-  await t.say('so you can remember the words you’ve spelled so far.', { more: true });
+  await t.say('so you can remember the words you’ve spelled so far.',
+              { more: true, float: true, at: 'drawerTab' });
   d.classList.remove('open');
   document.getElementById('drawerTab').setAttribute('aria-expanded', 'false');
-  await t.wait(350);
-  t.say('And what’s that?!');
+  said = {}; place();                              // back above the board, the words still showing
+  await t.wait(400);
+  // a blue dot pops out of the word and hangs there, in front of the board
   const cells = lineCells(found.i);
   const a = cellSpot(...cells[1], 1).getBoundingClientRect(), b = cellSpot(...cells[2], 1).getBoundingClientRect();
+  const dot = document.createElement('div');
+  dot.className = 'fly-dot tut-dot';
+  Object.assign(dot.style, { left: (a.left + b.left) / 2 + 12 + 'px', top: (a.top + b.top) / 2 + 12 + 'px' });
+  document.body.appendChild(dot);
   playVerdict(lineEls(found.i), true);
-  flyDot({ getBoundingClientRect: () => ({ left: (a.left + b.left) / 2, top: (a.top + b.top) / 2, width: 24, height: 24 }) }, 0);
-  await t.wait(1500);
-  t.say('That’s right, spelling new words charges up your special power, “Grid Check.” We’ll get ' +
-        'to that next, but you’re welcome to keep playing on this step to find more words and crossings.');
+  if (dot.animate) dot.animate(
+    [{ transform: 'translate(-50%,-50%) scale(0)' },
+     { transform: `translate(-50%,-50%) translateY(${-S * 0.8}px) scale(1.3)`, offset: 0.7 },
+     { transform: `translate(-50%,-50%) translateY(${-S * 0.7}px) scale(1)` }],
+    { duration: 650, easing: 'cubic-bezier(.3,1.3,.5,1)', fill: 'forwards' });
+  await t.wait(650);
+  await t.say('And what’s that?!', { more: true, at: dot, spot: dot });
+  // into the Grid Check it goes
+  const dotAt = dot.getBoundingClientRect();
+  dot.remove();
+  flyDot({ getBoundingClientRect: () => dotAt }, 0);
+  spot('bankCheckBtn');
+  await t.wait(900);
+  await t.say('That’s right, spelling new words charges up your special power, “Grid Check.”',
+              { more: true, float: true, at: 'bankCheckBtn', spot: 'bankCheckBtn' });
+  t.say('We’ll get to that next, but you’re welcome to keep playing on this step to find more words ' +
+        'and crossings.');
   HOOKS.noScore = false;
   lastLines = targetLines();
   lock(false);
@@ -436,34 +559,43 @@ async function stepCheck(t) {
   updateSuper();
   lock(true);
   fit();
+  const gc = { float: true, at: 'bankCheckBtn', spot: 'bankCheckBtn' };
   await t.say('Now let’s get into the more advanced stuff: the Grid Check! You don’t need it to ' +
-              'solve the puzzle, but it will definitely help if you’re stuck on a challenging day!', { more: true });
+              'solve the puzzle, but it will definitely help if you’re stuck on a challenging day!', { more: true, ...gc });
   const d = document.getElementById('drawer');
   d.classList.add('open');
-  await t.say('As you spell new words, and get new crossings, your Grid Check will charge up.', { more: true });
+  const charging = 'As you spell new words, and get new crossings, your Grid Check will charge up.';
+  await t.say(charging, { more: true, ...gc });
   d.classList.remove('open');
+  t.say(charging);
   await t.wait(400);
   for (const [pi, to] of CHECK.moves) await demoMove(t, pi, to);
   while (meterValue() < HINT_THRESHOLD) await t.wait(200);
   await t.wait(1600);
-  t.say('Now it’s ready to be used. Hit the button to see what it does');
+  t.say('Now it’s ready to be used. Hit the button to see what it does', { float: true, at: 'bankCheckBtn' });
   pulse('bankCheckBtn');
   await t.checked();
   clearPulses();
   d.classList.remove('open');
   document.getElementById('drawerTab').setAttribute('aria-expanded', 'false');
-  await t.say('Words that are circled are in today’s solution, words that are crossed out are real words, ' +
-              'but they’re NOT in today’s solution. Don’t let them distract you.', { more: true });
+  // the marks one kind at a time, the rest faded
+  const lines = targetLines(), sorted = l => lines.map((w, i) => l.includes(w) ? i : -1).filter(i => i >= 0);
+  const circled = sorted(h.inList), crossed = sorted(h.outList);
+  await t.say('Words that are circled are in today’s solution,',
+              { more: true, lit: circled, at: markOf(circled[circled.length - 1]) });
+  await t.say('words that are crossed out are real words, but they’re NOT in today’s solution. Don’t let ' +
+              'them distract you.', { more: true, lit: crossed, at: markOf(crossed[0]) });
   await t.say('Grid Checks help you gather information and will point you in the right direction, ' +
               'but you have to earn them.', { more: true });
   d.classList.add('open');
-  await t.say('You can always check your word bank to revisit your Grid Checked words.', { more: true });
+  await t.say('You can always check your word bank to revisit your Grid Checked words.',
+              { more: true, float: true, at: 'drawerTab' });
   d.classList.remove('open');
   await t.say('Keep in mind, if a word appears in the solution, it doesn’t mean it appears in the same ' +
               'direction or with the same tiles you used when you checked it.', { more: true });
   const ex = CHECK.example;
   playVerdict(lineEls(ex.line), true);
-  await t.say(ex.text, { more: true });
+  await t.say(ex.text, { more: true, lit: [ex.line], at: markOf(ex.line) });
   await t.say('You may not always use it, but a Grid Check is your best friend on challenging days where ' +
               'there are LOTS of potential words to spell. It will help you narrow down your way to the ' +
               'real solution.', { more: true });
@@ -483,24 +615,25 @@ async function stepButtons(t) {
   countBoard(state.hints[state.idx]);
   updateSuper();
   fit();
-  t.say('Finally, some buttons to help you on your way to solve.');
+  const by = id => ({ float: true, at: id });
+  t.say('Finally, some buttons to help you on your way to solve.', by('shuffleBtn'));
   pulse('shuffleBtn');
   await t.action('shuffle');
   clearPulses();
-  t.say('Shuffle will help you try new configurations to jumpstart your thinking');
+  t.say('Shuffle will help you try new configurations to jumpstart your thinking', by('shuffleBtn'));
   pulse('spreadBtn');
   await t.action('scatter');
   clearPulses();
   t.say('Scatter will move single tiles off the grid, and leave you with only “Ominos.” Placing ' +
-        'Ominos first can be a great way to start your way to a solution.');
+        'Ominos first can be a great way to start your way to a solution.', by('spreadBtn'));
   pulse('undoBtn');
   await t.action('undo');
   clearPulses();
-  t.say('You can always Undo your moves, so don’t be afraid to try new ideas!');
+  t.say('You can always Undo your moves, so don’t be afraid to try new ideas!', by('undoBtn'));
   pulse('redoBtn');
   await t.action('redo');
   clearPulses();
-  t.say('You can Redo when you Undo as well.');
+  t.say('You can Redo when you Undo as well.', by('redoBtn'));
   pulse('tutNext');
 }
 
@@ -514,19 +647,23 @@ async function stepGestures(t) {
   lock(true);
   const single = state.pieces.findIndex(p => p.cells.length === 1 && p.cells[0][0] >= 1 && p.cells[0][0] <= 4);
   const blank = (() => { for (const c of [[0, 0], [0, 5], [5, 0], [5, 5], [0, 2]]) if (!at(...c)) return c; return [0, 0]; })();
-  t.say('You don’t actually need the buttons to be able to Undo and Redo. Try double-tapping somewhere blank');
+  const gestures = 'You don’t actually need the buttons to be able to Undo and Redo. Try double-tapping somewhere blank';
+  t.say(gestures);
   await t.wait(500);
   if (single >= 0) await demoMove(t, single, [5, 2]);
   lock(false);
   const empty = () => { for (const c of [[0, 1], [0, 4], [5, 4], [5, 1], [0, 3]]) if (!at(...c)) return c; return blank; };
-  ring('double', [empty()]);
+  let e = empty();
+  t.say(gestures, { at: e });
+  ring('double', [e]);
   await t.action('tap-undo');
-  t.say('Triple-tap will Redo');
-  ring('triple', [empty()]);
+  e = empty();
+  t.say('Triple-tap will Redo', { at: e });
+  ring('triple', [e]);
   await t.action('tap-redo');
-  t.say('You can also use swipes to move the whole board at once! This will help you rearrange whole ' +
-        'rows or columns without breaking up your words');
   const s = empty();
+  t.say('You can also use swipes to move the whole board at once! This will help you rearrange whole ' +
+        'rows or columns without breaking up your words', { at: [s[0], s[1] < 3 ? s[1] + 1 : s[1] - 1] });
   ring('swipe', [s, [s[0], s[1] < 3 ? s[1] + 2 : s[1] - 2]]);
   await t.action('swipe');
   clearRings();
@@ -541,12 +678,15 @@ async function stepMenu(t) {
   fit();
   // the open menu hangs down beside the heading: the bubble stops short of it
   const clear = on => {
-    const left = Math.min(...[...document.getElementById('menu').children].map(el => el.getBoundingClientRect().left));
-    bubble.style.right = on ? Math.max(0, slot.getBoundingClientRect().right - left + 8) + 'px' : '';
+    // (its buttons are still growing in: measure the menu's column, and the timer pill if it's out)
+    const timer = document.getElementById('timerBtn');
+    const left = Math.min(document.getElementById('menu').getBoundingClientRect().left,
+                          timer.classList.contains('open') ? timer.getBoundingClientRect().left : Infinity);
+    bubble.style.maxWidth = on ? Math.max(120, left - 8 - slot.getBoundingClientRect().left) + 'px' : '';
   };
   const item = async (id, text) => {
     setMenu(true); clear(true); clearPulses(); pulse(id);
-    await t.say(text, { more: true });
+    await t.say(text, { more: true, at: id });
   };
   await t.wait(300);
   await item('themeBtn', 'Switch between light and dark mode');

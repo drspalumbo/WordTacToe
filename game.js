@@ -702,6 +702,7 @@ function showScribble(i, off) {
   svg.setAttribute('class', 'scribble');
   svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
   svg.style.width = size + 'px'; svg.style.height = size + 'px';
+  svg.dataset.line = i;                         // which row or column it marks
   let x0, y0, x1, y1;
   if (i < 4) {                                   // row
     y0 = y1 = (i + off) * S + S / 2;
@@ -756,6 +757,7 @@ function showCircle(i, off) {
   svg.setAttribute('class', 'scribble');
   svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
   svg.style.width = size + 'px'; svg.style.height = size + 'px';
+  svg.dataset.line = i;                         // which row or column it marks
   let cx, cy, rx, ry;
   if (i < 4) {                                   // row
     cx = (off + 2) * S; cy = (i + off) * S + S / 2;
@@ -1074,6 +1076,7 @@ function pulseSuper() {
 function flyDot(fromEl, delay) {
   if (!fromEl) return;
   const idx = state.idx;             // the point belongs to this puzzle even if you switch mid-flight
+  const bank = state.hints[idx];     // (unless its progress starts over meanwhile: the tutorial's steps)
   setTimeout(() => {
     // the button until it's full, then the line charging the next one
     const line = document.getElementById('nextCharge');
@@ -1097,7 +1100,7 @@ function flyDot(fromEl, delay) {
     document.body.appendChild(el);
     const dx = tx - cx, dy = ty - cy;
     const endScale = 12 / startSize;
-    const done = () => { el.remove(); bumpMeter(1, idx); pulseSuper(); };
+    const done = () => { el.remove(); if (state.hints[idx] === bank) { bumpMeter(1, idx); pulseSuper(); } };
     if (!el.animate) return done();
     const a = el.animate([
       { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },

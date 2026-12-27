@@ -12,19 +12,43 @@ html.tutorial body{transition:none; overflow-x:hidden;}   /* tiles sliding to a 
 #tutSay{position:relative; width:100%; max-width:460px; margin:8px 0 4px;
   height:calc(4 * 1.42 * 14.5px + 23px); flex:none;}
 #tutBubble{
-  position:absolute; left:0; right:0; top:0; z-index:42;
+  /* as big as its words: tutorial.js place() sets it just above the board, under
+     what it points at */
+  position:absolute; left:0; top:0; z-index:42; width:max-content; max-width:100%;
   background:var(--surface); color:var(--ink); border:1.25px solid var(--tile-line);
   border-radius:14px; padding:10px 14px 11px; box-sizing:border-box;
   font-size:14.5px; font-weight:600; line-height:1.42; text-align:left;
-  min-height:100%;
   touch-action:manipulation; -webkit-user-select:none; user-select:none;
 }
 /* the tail points down at the board */
 #tutBubble::after{
-  content:''; position:absolute; left:30px; bottom:-7px; width:12px; height:12px;
-  background:var(--surface); border:solid var(--tile-line); border-width:0 1.25px 1.25px 0;
+  content:''; position:absolute; left:var(--tail-x, 30px); bottom:-7px; width:12px; height:12px;
+  margin-left:-6px; background:var(--surface);
+  border:solid var(--tile-line); border-width:0 1.25px 1.25px 0;
   transform:rotate(45deg);
 }
+/* the tail points at what the bubble is talking about (tutorial.js place()) */
+#tutBubble.tail-up::after{bottom:auto; top:-7px; transform:rotate(225deg);}
+#tutBubble.tail-right::after{left:auto; right:-7px; bottom:auto; top:var(--tail-y); margin:-6px 0 0;
+  transform:rotate(-45deg);}
+/* beside its target instead of above the board */
+#tutBubble.float{position:fixed; z-index:46;}
+
+/* the lines being talked about stay bright */
+#board.tut-dim .tile, #board.tut-dim .scribble, #board.tut-dim .verdict-badge{transition:opacity .3s;}
+#board.tut-dim .tile:not(.tut-lit), #board.tut-dim .scribble:not(.tut-lit),
+#board.tut-dim .verdict-badge:not(.tut-lit){opacity:.22 !important;}
+
+/* a spotlight: everything else darkens */
+.tut-spot{
+  position:fixed; z-index:41; pointer-events:none; border-radius:16px; opacity:0;
+  box-shadow:0 0 0 200vmax color-mix(in srgb, #0B1118 52%, transparent);
+  transition:opacity .3s, left .4s ease, top .4s ease, width .4s ease, height .4s ease;
+}
+.tut-spot.on{opacity:1;}
+/* the charge dot, hanging in front of the board before it flies */
+.tut-dot{width:22px; height:22px; z-index:47; animation:tutBob 1.6s ease-in-out .7s infinite;}
+@keyframes tutBob{0%, 100%{margin-top:0;} 50%{margin-top:-4px;}}
 #tutBubble.more{cursor:pointer; padding-right:44px;}
 #tutBubble b{color:var(--accent);}
 .tb-text p{margin:0;}
