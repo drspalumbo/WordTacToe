@@ -644,7 +644,7 @@ async function stepButtons(t) {
   clearPulses(); pulse('redoBtn');
   await t.moreOr('You can always Undo your moves, so don’t be afraid to try new ideas!', by('undoBtn'), 'redo');
   clearPulses();
-  t.say('You can Redo when you Undo as well.', by('redoBtn'));
+  t.say('After you Undo, you can Redo as well.', by('redoBtn'));
   pulse('tutNext');
 }
 
@@ -657,13 +657,14 @@ async function stepGestures(t) {
   // something to undo: a single tile out to the edge of the board
   lock(true);
   const single = state.pieces.findIndex(p => p.cells.length === 1 && p.cells[0][0] >= 1 && p.cells[0][0] <= 4);
-  const blank = (() => { for (const c of [[0, 0], [0, 5], [5, 0], [5, 5], [0, 2]]) if (!at(...c)) return c; return [0, 0]; })();
+  const blank = (() => { for (const c of [[5, 0], [5, 5], [0, 0], [0, 5]]) if (!at(...c)) return c; return [5, 0]; })();
   const gestures = 'You don’t actually need the buttons to be able to Undo and Redo. Try double-tapping somewhere blank';
   t.say(gestures);
   await t.wait(500);
-  if (single >= 0) await demoMove(t, single, [5, 2]);
+  if (single >= 0) await demoMove(t, single, [0, 2]);   // up top: the gestures go below, by the thumb
   lock(false);
-  const empty = () => { for (const c of [[0, 1], [0, 4], [5, 4], [5, 1], [0, 3]]) if (!at(...c)) return c; return blank; };
+  // the board's bottom edge, where a thumb is
+  const empty = () => { for (const c of [[5, 1], [5, 4], [5, 2], [5, 3], [0, 1], [0, 4]]) if (!at(...c)) return c; return blank; };
   let e = empty();
   t.say(gestures, { at: e });
   ring('double', [e]);
