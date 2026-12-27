@@ -129,6 +129,7 @@ function countBoard(h) {
 //            a board cell [row, col] (or between cells), or a function giving one
 //   float    sit beside that, above or below it (where there's room), not in the
 //            bubble's own place above the board
+//   center   in front of the middle of the board, no tail (a hello)
 //   lit      lines of the 4×4 (0–3 rows, 4–7 columns) to keep bright; the rest fades
 //   spot     like at: everything but this darkens
 //   after    the sentence so far: shown softer, with the text carrying on from it
@@ -173,8 +174,17 @@ function rectOf(x) {
 const markOf = i => i < 4 ? [i + 1, 5] : [5, i - 3];
 function place() {
   const r = rectOf(said.at);
-  bubble.classList.remove('float', 'tail-up', 'tail-down', 'tail-right');
+  bubble.classList.remove('float', 'center', 'tail-up', 'tail-down', 'tail-right');
   ['left', 'top', 'width', '--tail-x', '--tail-y'].forEach(k => bubble.style.removeProperty(k));
+  if (said.center) {
+    const bd = board.getBoundingClientRect();
+    bubble.classList.add('float', 'center');
+    const w = Math.min(bubble.offsetWidth, 300, bd.width - 24);
+    bubble.style.width = w + 'px';
+    bubble.style.left = bd.left + (bd.width - w) / 2 + 'px';
+    bubble.style.top = bd.top + (bd.height - bubble.offsetHeight) / 2 + 'px';
+    return;
+  }
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   if (!said.float) {
     // in its place above the board: sitting on the board, under what it's about (or centred)
@@ -419,7 +429,7 @@ async function stepGoal(t) {
   load(IDX.demo);
   lock(true);
   fit();
-  await t.say('Hello and welcome to the Danagram, a daily word puzzle!', { more: true });
+  await t.say('Hello and welcome to the Danagram, a daily word puzzle!', { more: true, center: true });
   t.say('Every day there is a new set of tiles, and your goal is to unscramble them into ' +
         'a crossword, where every Row and every Column makes a word.');
   await t.wait(2600);
