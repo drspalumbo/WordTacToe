@@ -16,6 +16,22 @@ function epochMs() {
 function dayIndex() {
   return Math.max(0, Math.round((localMidnight(new Date()) - epochMs()) / 86400000));
 }
+// ------------------------------------------------------------- page modes
+// danagram.fun/tutorial and /starter are copies of index.html (tools/site_pages.py)
+// that set PAGE_MODE before the game loads. The tutorial drives this page from
+// tutorial/tutorial.js; the starter is one easy puzzle (starter/starter.js).
+const PAGE_MODE = (typeof window !== 'undefined' && window.PAGE_MODE) || '';
+const TUTORIAL = PAGE_MODE === 'tutorial';
+const STARTER = PAGE_MODE === 'starter' && typeof STARTER_PUZZLE !== 'undefined';
+// The tutorial listens in here (game.js never sets these itself):
+//   noScore  true while it does the scoring's job by hand
+//   maxS     a cap on the tile size, so its bubble and buttons fit the screen
+//   action   (kind) after a move: 'move' 'undo' 'redo' 'shuffle' 'scatter' 'swipe',
+//            and 'tap-undo' / 'tap-redo' for the double- and triple-tap
+//   win      (grid) instead of the success card
+//   checked  () when a Grid Check has finished
+const HOOKS = { noScore: false, maxS: Infinity, action: null, win: null, checked: null };
+const told = kind => { if (HOOKS.action) HOOKS.action(kind); };
 // ---------------------------------------------------------- custom puzzles
 // A link made on the Create page (?p=CODE) adds that puzzle after the daily ones
 // and opens it. A code that doesn't decode to a valid, connected puzzle is ignored.
@@ -118,6 +134,10 @@ function splitEmoji(s) {
   return parts.filter(g => g.trim() && !/^[\w\s.,;:!?'"()-]+$/.test(g)).slice(0, 5);
 }
 const CUSTOM_IDX = (() => {
+  if (STARTER) {                                 // played like a shared puzzle
+    PUZZLES.push(Object.assign({}, STARTER_PUZZLE, { custom: true, starter: true }));
+    return PUZZLES.length - 1;
+  }
   if (!CUSTOM_CODE || typeof URLSearchParams === 'undefined') return -1;
   const P = puzzleFromLink(new URLSearchParams(location.search || ''));
   if (!P) return -1;
@@ -183,6 +203,8 @@ const ARRANGE = CUSTOM_IDX >= 0 && /[?&]arrange=1/.test(location.search || '');
 const PREVIEW = CUSTOM_IDX >= 0 && /[?&]celebrate=1/.test(location.search || '');
 const PREVIEW_INTRO = CUSTOM_IDX >= 0 && /[?&]intro=1/.test(location.search || '');   // the intro hops
 const NOSAVE = ARRANGE || PREVIEW || PREVIEW_INTRO;
+// the tutorial scores words like the game, but keeps nothing: no saving, stats or timer
+const NOKEEP = NOSAVE || TUTORIAL;
 // Inside the Create page's Celebration fold-out (&embed=1): just the board, where a tap
 // picks the tiles that hop (by the answer cell each tile belongs to), and the page
 // says when to play. PICK: 'intro' (the start layout) or 'win' (the solved board).
@@ -195,8 +217,8 @@ if (ARRANGE) document.documentElement.classList.add('arrange');
 if (CUSTOM_IDX >= 0) {
   document.documentElement.classList.add('custom-puzzle');
   const h1 = document.querySelector('header h1');
-  if (h1 && h1.firstChild && h1.firstChild.nodeType === 3) h1.firstChild.textContent = 'Custom ';
-  document.title = 'Custom Danagram';
+  if (h1 && h1.firstChild && h1.firstChild.nodeType === 3) h1.firstChild.textContent = STARTER ? 'Starter ' : 'Custom ';
+  document.title = STARTER ? 'Starter Danagram' : 'Custom Danagram';
 }
 
 const S_MAX = 84;
@@ -444,7 +466,7 @@ function gridIsValidCrossword() {
 function metrics() {
   const avail = Math.min(560, document.getElementById('boardWrap').clientWidth);
   if (avail < 8 * cols()) return;          // not laid out yet (0px wide); a resize will redo this
-  S = Math.min(S_MAX, Math.floor((avail - 8) / cols()));
+  S = Math.min(S_MAX, HOOKS.maxS, Math.floor((avail - 8) / cols()));
   GAP = Math.max(2, Math.round(S * 0.045));
   const size = S * cols();
   board.style.width = size + 'px';
@@ -615,7 +637,7 @@ function updateUndoButtons() {
   document.getElementById('redoBtn').disabled = state.redo.length === 0;
 }
 function doUndo() {
-  if (!state.undo.length || state.busy) return;
+  if (!state.undo.length || state.busy) return false;
   timerOnMove();
   state.redo.push(snapshot());
   restore(state.undo.pop());
@@ -623,9 +645,11 @@ function doUndo() {
   setMsg('');
   scheduleScore();
   saveProgress();
+  told('undo');
+  return true;
 }
 function doRedo() {
-  if (!state.redo.length || state.busy) return;
+  if (!state.redo.length || state.busy) return false;
   timerOnMove();
   state.undo.push(snapshot());
   restore(state.redo.pop());
@@ -633,6 +657,8 @@ function doRedo() {
   setMsg('');
   scheduleScore();
   saveProgress();
+  told('redo');
+  return true;
 }
 document.getElementById('undoBtn').addEventListener('click', doUndo);
 document.getElementById('redoBtn').addEventListener('click', doRedo);
@@ -907,7 +933,7 @@ function endDrag(e) {
     const tc = Math.floor((ac * S + S / 2 + dx) / S);
     clearGhost();
     const res = planMove(d.pi, d.anchor, tr, tc, state.mode);
-    if (res.ok) { commit(res.moves); setSelected(null); setMsg(''); }
+    if (res.ok) { commit(res.moves); setSelected(null); setMsg(''); told('move'); }
     else { positionTiles(); if (res.reason) setMsg(res.reason, 'bad'); setSelected(null); }
     return;
   }
@@ -956,8 +982,8 @@ function registerEmptyTap() {
   const n = state.tap.count;
   state.tap.timer = setTimeout(() => {
     state.tap.timer = null; state.tap.count = 0;
-    if (n === 2) { doUndo(); setMsg('Undo', ''); }
-    else if (n >= 3) { doRedo(); setMsg('Redo', ''); }
+    if (n === 2) { if (doUndo()) told('tap-undo'); setMsg('Undo', ''); }
+    else if (n >= 3) { if (doRedo()) told('tap-redo'); setMsg('Redo', ''); }
   }, 300);
 }
 
@@ -972,7 +998,7 @@ function tapAt(r, c) {
     }
     const res = planMove(state.sel.pi, state.sel.anchor, r, c, state.mode);
     clearGhost();
-    if (res.ok) { commit(res.moves); setSelected(null); setMsg(''); }
+    if (res.ok) { commit(res.moves); setSelected(null); setMsg(''); told('move'); }
     else { if (res.reason) setMsg(res.reason, 'bad'); setSelected(null); }
     return;
   }
@@ -1154,7 +1180,7 @@ let lastLines = [];                     // the lines as of the last score, to sp
 
 function scoreBoard() {
   scoreTimer = null;
-  if (NOSAVE) return;
+  if (NOSAVE || HOOKS.noScore) return;
   const before = lastLines;
   lastLines = targetLines();
   if (state.quietSolve) { state.quietSolve = false; return; }   // Show solution
@@ -1779,6 +1805,7 @@ async function runCheck(superMode) {
     document.getElementById('drawerTab').setAttribute('aria-expanded', 'true');
     document.getElementById('drawerPanel').scrollTop = 0;
     setMsg('Grid checked — ★ words are in the solution.', '');
+    if (HOOKS.checked) HOOKS.checked();
   } else {
     updateSuper();
     if (good === 8) onWin(g);
@@ -1828,10 +1855,12 @@ function extrasParam() {
 }
 function shareTitle() {
   if (!isCustom(state.idx)) return `${LABEL} #${dayNumber(state.idx)}`;
+  if (STARTER) return 'Starter Danagram';
   return CUSTOM_TEXT.title ? `Danagram: “${CUSTOM_TEXT.title}”` : 'Custom Danagram';
 }
 function shareLink() {                           // https:// makes every app link it
   if (!isCustom(state.idx)) return 'https://danagram.fun';
+  if (STARTER) return 'https://danagram.fun/starter';
   return 'https://danagram.fun/?p=' + CUSTOM_CODE +
     (PUZZLES[CUSTOM_IDX].start ? '&s=' + CUSTOM_TEXT.start : '') +
     (PUZZLES[CUSTOM_IDX].pieces.some(p => p.paint) ? '&c=' + CUSTOM_TEXT.colors : '') +
@@ -2018,6 +2047,7 @@ function confetti(P = PUZZLES[state.idx]) {
 }
 
 function onWin(g) {
+  if (HOOKS.win) { HOOKS.win(g); return; }
   const gs = g.join('');
   const found = state.found[state.idx];
   const cardT = document.getElementById('cardTitle');
@@ -2085,7 +2115,7 @@ function hopWave(cells, byTile = false) {
 // note), its intro hops play (on opening only) and then the clock starts.
 function boardReady(withHops) {
   const idx = state.idx, P = PUZZLES[idx];
-  if (isSolved() || NOSAVE) return;
+  if (isSolved() || NOKEEP) return;
   const covered = () => ['helpOverlay', 'introOverlay', 'overlay', 'feedbackOverlay']
     .some(id => { const el = document.getElementById(id); return el && el.classList.contains('show'); });
   const go = () => {
@@ -2190,7 +2220,7 @@ const dirtyPuzzles = new Set();
 let progressTimer = null;
 
 function saveProgress(idx = state.idx) {
-  if (NOSAVE) return;
+  if (NOKEEP) return;
   dirtyPuzzles.add(idx);
   clearTimeout(progressTimer);
   progressTimer = setTimeout(flushProgress, 250);
@@ -2241,7 +2271,7 @@ window.addEventListener('pagehide', flushProgress);
 // changed days got the old puzzle. So a page coming back on a new day reloads;
 // its progress was written when it was hidden.
 const LOADED_DAY = dayIndex();
-const reloadIfNewDay = () => { if (!NOSAVE && dayIndex() !== LOADED_DAY) location.reload(); };
+const reloadIfNewDay = () => { if (!NOKEEP && dayIndex() !== LOADED_DAY) location.reload(); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) reloadIfNewDay(); });
 window.addEventListener('pageshow', e => { if (e.persisted) reloadIfNewDay(); });   // back/forward cache
 
@@ -2313,7 +2343,7 @@ function localDay(d = new Date()) {
 }
 // Send (or update) this puzzle's row. finished=true once, at the first real solve.
 function sendPlay(finished = false, idx = state.idx) {
-  if (NOSAVE) return;
+  if (NOKEEP || STARTER) return;              // the starter isn't a daily or a shared puzzle
   if (!STATS_URL || store.get(NOTRACK_KEY)) return;
   const h = state.hints[idx], t = timerOf(idx);
   if (!t.started || h.statsDone) return;       // nothing played yet / final row already sent
@@ -2387,7 +2417,7 @@ function renderRating() {
     (c.minutes != null ? '' : `<small>board ${c.board} + words ${c.words}</small>`);
 }
 function sendRating(idx) {
-  if (NOSAVE || !STATS_URL || store.get(NOTRACK_KEY)) return;
+  if (NOKEEP || STARTER || !STATS_URL || store.get(NOTRACK_KEY)) return;
   const h = state.hints[idx], t = timerOf(idx), c = calcDifficulty(idx);
   if (!h.play) { h.play = randomHex(8); h.playDay = localDay(); }
   postStats(JSON.stringify({
@@ -2447,7 +2477,7 @@ function timerResume() {
   if (t.started && !t.done && !document.hidden && timerFrom === null) timerFrom = performance.now();
 }
 function timerOnMove() {
-  if (NOSAVE) return;
+  if (NOKEEP) return;
   const t = timerOf(state.idx);
   if (t.done || isSolved()) return;
   const h = state.hints[state.idx];
@@ -2456,7 +2486,7 @@ function timerOnMove() {
   state.lastMoveMs = timerNow();
 }
 function timerStart() {
-  if (NOSAVE) return;
+  if (NOKEEP) return;
   const t = timerOf(state.idx);
   if (t.started || t.done || isSolved()) return;
   t.started = true; timerResume(); renderTimer();   // the pill starts ticking
@@ -2621,6 +2651,7 @@ function doShuffle() {
   restore(orig);                                 // rewind, then commit as a single undo step
   commit(moves, SHUFFLE_SCORE_DELAY);
   setMsg('Shuffled.');
+  told('shuffle');
 }
 document.getElementById('shuffleBtn').addEventListener('click', doShuffle);
 
@@ -2659,6 +2690,7 @@ function doSpread() {
   state.pieces.forEach((p, i) => { if (!(i in moves)) moves[i] = p.cells.map(c => c.slice()); });
   commit(moves);                                 // current state unchanged → single undo reverts
   setMsg('Singles pushed to the edges — try placing the ominos first.');
+  told('scatter');
 }
 document.getElementById('spreadBtn').addEventListener('click', doSpread);
 
@@ -2689,6 +2721,7 @@ function doShiftAll(dr, dc) {
   }
   commit(moves);
   setMsg('');
+  told('swipe');
 }
 
 // doShiftAll step 2: the band of rows touching the edge wraps to the far side.
@@ -2755,12 +2788,13 @@ function seasonOver() { return !DAY_PUZZLE.has(dayIndex()) && genIndexForDay(day
 function shownDay() { return dayIndex() - (state.dayBack && dayIndex() > 0 ? 1 : 0); }
 function renderDaily() {
   if (isCustom(state.idx)) {
-    const today = '<a class="day-link" href="' + location.pathname + '">Today’s Danagram ›</a>';
+    const today = '<a class="day-link" href="' + (STARTER ? './' : location.pathname) + '">Today’s Danagram ›</a>';
     const { title, note } = CUSTOM_TEXT;
     const name = t => `<button class="day-title" id="customInfo"${note || title ? '' : ' disabled'}>` +
       `<b>${escHtml(t)}</b>${note ? ' <span class="info-i" aria-hidden="true">i</span>' : ''}</button>`;
-    dailyLines = { full: name(title || 'Custom puzzle') + ' · ' + today,
-                   short: name(title || 'Custom') + ' · ' + today };
+    const own = STARTER ? 'Starter puzzle' : title || 'Custom puzzle';
+    dailyLines = { full: name(own) + ' · ' + today,
+                   short: name(STARTER ? 'Starter' : title || 'Custom') + ' · ' + today };
     fitDailyLine();
     return;
   }
@@ -2827,6 +2861,11 @@ function startCountdown() {
   stopCountdown();
   const el = document.getElementById('nextIn');
   if (!el) return;
+  if (STARTER) {
+    el.innerHTML = '<a class="btn primary to-today" href="./">Try today’s Danagram</a>';
+    el.classList.add('show');
+    return;
+  }
   const tick = () => {
     if (seasonOver()) { el.textContent = 'That’s the last puzzle of the season — more soon.'; return; }
     el.textContent = 'Next Danagram in ' + fmtCountdown(msToMidnight());
@@ -2895,7 +2934,7 @@ document.getElementById('menuBtn').addEventListener('click', () =>
 document.addEventListener('click', e => {
   const t = e.target;
   if (document.getElementById('menu').classList.contains('open') &&
-      !(t && t.closest && t.closest('#menu'))) setMenu(false);
+      !(t && t.closest && t.closest('#menu, [data-keep-menu]'))) setMenu(false);
 }, true);
 document.getElementById('closeHelp').addEventListener('click', hideHelp);
 document.getElementById('closeHelp2').addEventListener('click', hideHelp);
@@ -2917,15 +2956,18 @@ if (!DEV) {
   const meta = document.querySelector('.meta');
   if (meta) meta.style.display = 'none';
 }
-if (!NOSAVE) restoreProgress();
+if (!NOKEEP) restoreProgress();
+if (TUTORIAL) store.set(HELP_SEEN, 1);           // the tutorial is the how-to; it starts itself
 // a scheduled daily with a title or note: show it once, on the first visit
 const introFirst = (() => {
   const P = PUZZLES[dailyIdx()];
   return CUSTOM_IDX < 0 && !DEV && P && P.scheduled && (P.title || P.note) && !state.sessions[dailyIdx()];
 })();
 if (CUSTOM_IDX >= 0) state.idx = CUSTOM_IDX;     // so renderDaily shows the custom line
-renderDaily();
-loadPuzzle(CUSTOM_IDX >= 0 ? CUSTOM_IDX : DEV ? 0 : dailyIdx(), true);
+if (!TUTORIAL) {
+  renderDaily();
+  loadPuzzle(CUSTOM_IDX >= 0 ? CUSTOM_IDX : DEV ? 0 : dailyIdx(), true);
+}
 // a custom puzzle with a title or note opens with the creator's card (then help, if new)
 function showIntro(P = PUZZLES[state.idx]) {
   const scheduled = !!(P && P.scheduled);
@@ -2942,7 +2984,8 @@ document.getElementById('introPlay').addEventListener('click', () => {
   document.getElementById('introOverlay').classList.remove('show');
   if (!store.get(HELP_SEEN)) showHelp();
 });
-if (ARRANGE) setupArrange();
+if (TUTORIAL) { /* tutorial/tutorial.js takes it from here */ }
+else if (ARRANGE) setupArrange();
 else if (PREVIEW) setupPreview();
 else if (PREVIEW_INTRO) setupIntroPreview();
 else if (isCustom(state.idx) && (CUSTOM_TEXT.title || CUSTOM_TEXT.note)) showIntro();

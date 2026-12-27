@@ -128,7 +128,19 @@ is locked into an omino is trivial because only DISK fits.
 Anchors are absolute (not normalised against the current set) so a score means the
 same thing forever as the library grows.
 
-## 6. Known-open
+## 6. The tutorial and the starter
+
+- `/tutorial` and `/starter` are generated copies of `index.html` — edit `index.html`,
+  then run `tools/site_pages.py`. Their `<base href="../">` means every relative URL
+  resolves from the site root, including `history.replaceState` and `href="#…"`: use
+  `location.pathname + '#3'`, never a bare `'#3'`.
+- The tutorial drives the real game through `HOOKS` in game.js (scoring on/off, a
+  tile-size cap, and events for moves, wins and Grid Checks). `NOKEEP` turns off
+  saving, stats and the timer there; `NOSAVE` additionally turns off scoring.
+- Its puzzles (and the starter's) are hand-staged and their grids are in
+  `tools/retired.txt`, so they are never dailies.
+
+## 7. Known-open
 
 - The word list (`tools/words4.txt`) is a **hand-typed placeholder** (~1,840 words).
   It is incomplete. A public daily that rejects real words will get roasted. The real

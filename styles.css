@@ -840,6 +840,10 @@
   /* ← Back and the next page share a row */
   .card-nav{display:flex; gap:9px;}
   .card-nav .btn{flex:1; min-width:0;}
+  .card a.btn{text-decoration:none; text-align:center;}
+  .card-nav a.btn{display:flex; align-items:center; justify-content:center;}
+  /* the starter's win card: on to today's puzzle, where the countdown would be */
+  #nextIn .to-today{display:block; font-size:15px; letter-spacing:0; padding:12px 14px;}
 
   .confetti{
     position:fixed; z-index:70; pointer-events:none;

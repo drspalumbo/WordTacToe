@@ -1,0 +1,90 @@
+/* The tutorial (tutorial/tutorial.js): a speech bubble above the board, rings that
+   show where to tap, pulsing buttons, and its own ‹ Back · End tutorial · Next ›
+   row where the game's buttons go. Each step turns parts of the game on with a
+   class on <html>: tut-nodrawer, tut-nobuttons, tut-nomenu, tut-dropnav. */
+html.tutorial #msg{display:none;}
+/* the room kept for the word bank is there from the start, so the board can be sized once */
+html.tutorial body{transition:none; overflow-x:hidden;}   /* tiles sliding to a new size */
+
+/* The bubble's slot is four lines tall, as wide as the screen allows (not the board),
+   so the board keeps its size whatever it says; a longer line runs on over the board's
+   top edge. */
+#tutSay{position:relative; width:100%; max-width:460px; margin:8px 0 4px;
+  height:calc(4 * 1.42 * 14.5px + 23px); flex:none;}
+#tutBubble{
+  position:absolute; left:0; right:0; top:0; z-index:42;
+  background:var(--surface); color:var(--ink); border:1.25px solid var(--tile-line);
+  border-radius:14px; padding:10px 14px 11px; box-sizing:border-box;
+  font-size:14.5px; font-weight:600; line-height:1.42; text-align:left;
+  min-height:100%;
+  touch-action:manipulation; -webkit-user-select:none; user-select:none;
+}
+/* the tail points down at the board */
+#tutBubble::after{
+  content:''; position:absolute; left:30px; bottom:-7px; width:12px; height:12px;
+  background:var(--surface); border:solid var(--tile-line); border-width:0 1.25px 1.25px 0;
+  transform:rotate(45deg);
+}
+#tutBubble.more{cursor:pointer; padding-right:44px;}
+#tutBubble b{color:var(--accent);}
+.tb-text p{margin:0;}
+.tb-text p + p{margin-top:6px;}
+/* tap to go on: a small round › in the corner */
+.tb-more{
+  display:none; position:absolute; right:9px; bottom:9px; width:26px; height:26px;
+  border-radius:50%; background:var(--accent); color:#fff;
+  font:800 17px/26px 'Archivo', sans-serif; text-align:center; pointer-events:none;
+}
+#tutBubble.more .tb-more{display:block; animation:tbNudge 1.6s ease-in-out infinite;}
+@keyframes tbNudge{0%, 60%, 100%{transform:none;} 30%{transform:translateX(3px);}}
+.tb-buttons{display:flex; gap:8px; margin-top:9px;}
+.tb-buttons .btn{flex:1; min-width:0; padding:10px 8px; font-size:14px; text-align:center;
+  text-decoration:none; box-sizing:border-box;}
+.tb-buttons .btn.ghost{background:var(--track); color:var(--ink);}
+
+/* ‹ Back · End tutorial · Next › */
+#tutNav{display:flex; gap:7px; margin-top:9px; width:100%; max-width:var(--board-w, 560px);}
+#tutNav .btn{
+  flex:1; min-width:0; height:44px; padding:0 6px; white-space:nowrap;
+  background:var(--surface); color:var(--ink); border:1px solid var(--tile-line); font-size:14.5px;
+}
+#tutNav #tutEnd{flex:1.35; color:var(--ink-soft); font-weight:700;}
+#tutNav .btn:disabled{opacity:.35;}
+#tutNav .btn.pressed{background:var(--track);}
+/* once the game's own buttons are out, these drop below them, smaller */
+html.tut-dropnav #tutNav{margin-top:8px;}
+html.tut-dropnav #tutNav .btn{height:34px; font-size:13px; border-color:transparent; background:var(--track);}
+
+html.tut-nobuttons .actions{display:none;}
+html.tut-nomenu #menu{visibility:hidden;}
+
+/* the word bank waits below the screen until its step */
+html.tutorial #drawer{transition:transform .5s cubic-bezier(.3,1.1,.5,1);}
+html.tut-nodrawer #drawer{transform:translateY(calc(100% + 12px)); pointer-events:none;}
+@media (min-width:700px){
+  html.tut-nodrawer #drawer{transform:translate(-50%, calc(100% + 12px));}
+}
+
+#board.tut-lock{pointer-events:none;}
+
+/* "tap here": a ring with a dot, moved about by tutorial.js */
+.tut-tap{
+  position:absolute; left:0; top:0; width:46px; height:46px; margin:-23px 0 0 -23px;
+  border-radius:50%; border:3px solid var(--accent); box-sizing:border-box;
+  background:color-mix(in srgb, var(--accent) 16%, transparent);
+  pointer-events:none; z-index:30; opacity:0;
+}
+.tut-tap::after{content:''; position:absolute; left:50%; top:50%; width:10px; height:10px;
+  margin:-5px 0 0 -5px; border-radius:50%; background:var(--accent);}
+
+/* a button to press next */
+.tut-pulse{animation:tutPulse 1.5s ease-out infinite;}
+@keyframes tutPulse{
+  0%{box-shadow:0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent);}
+  70%, 100%{box-shadow:0 0 0 11px color-mix(in srgb, var(--accent) 0%, transparent);}
+}
+#tutNav .btn.tut-pulse{border-color:var(--accent); color:var(--accent);}
+@media (prefers-reduced-motion: reduce){
+  .tut-pulse{animation:none; box-shadow:0 0 0 3px var(--accent);}
+  #tutBubble.more .tb-more{animation:none;}
+}

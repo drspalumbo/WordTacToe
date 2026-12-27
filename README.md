@@ -19,6 +19,8 @@ game.js         all game logic
 data/words.js   const WORDS / WORDSET   ← GENERATED, do not hand-edit
 data/puzzles.js const PUZZLES           ← GENERATED, do not hand-edit
 playtest/       the playtest build (single self-contained file, frozen)
+tutorial/       danagram.fun/tutorial (#1–#7 per step): index.html + tutorial.js/.css
+starter/        danagram.fun/starter: index.html + one easy puzzle (starter.js)
 classic/        the original 2023 3×3 Danagram, served at danagram.fun/classic
 wordsort/       the word-list curator (swipe app); progress.json holds the decisions
 tools/          Python pipeline + tests — NOT part of the site
@@ -29,6 +31,11 @@ tools/          Python pipeline + tests — NOT part of the site
 `PUZZLES` as globals. No bundler, no fetch, no async init.
 
 Opening `index.html` directly off disk works too (`file://`) — handy for previewing.
+
+`tutorial/index.html` and `starter/index.html` are **copies of `index.html`**
+(plus a `<base href="../">`, the `PAGE_MODE` game.js reads, and the page's own
+script), written by `python tools/site_pages.py`. After editing `index.html`, run it
+again — `--check` says whether they're stale.
 
 ---
 

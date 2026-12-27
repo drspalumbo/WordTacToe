@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<!-- GENERATED from index.html by tools/site_pages.py: edit index.html, then run it -->
+<base href="../">
+<script>window.PAGE_MODE = 'starter';</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<!-- colour behind the phone's status bar (kept in step with the in-game theme by game.js) -->
+<meta name="theme-color" content="#EDF1F4" id="themeColor">
+<title>Starter Danagram</title>
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="icons/icon-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,620;1,9..144,500&family=Archivo:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script>
+  // Theme before first paint, so dark-mode players never see a flash of light:
+  // the player's own choice if they've made one, otherwise the phone's setting.
+  (function () {
+    var t = null;
+    try { t = JSON.parse(localStorage.getItem('danagram_theme')); } catch (e) {}
+    var dark = t ? t === 'dark'
+                 : !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    // older iOS home-screen apps don't report display-mode: standalone, only this
+    if (navigator.standalone) document.documentElement.classList.add('standalone');
+    if (dark) {
+      document.documentElement.classList.add('dark');
+      document.getElementById('themeColor').setAttribute('content', '#12171D');
+    }
+  })();
+</script>
+</head>
+<body>
+
+<header>
+<!-- menu: ☰ unfolds into dark mode, timer and help. A timer that's turned on stays
+     out (under ☰) when the menu closes; tapping it then puts it away. -->
+<div id="menu">
+<button id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="menu" title="Menu">
+  <span class="bar b1"></span><span class="bar b2"></span><span class="bar b3"></span>
+</button>
+<button id="themeBtn" aria-label="Switch to dark mode" title="Dark mode">
+  <svg class="icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+  <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><line x1="12" y1="2" x2="12" y2="4.5"/><line x1="12" y1="19.5" x2="12" y2="22"/><line x1="2" y1="12" x2="4.5" y2="12"/><line x1="19.5" y1="12" x2="22" y2="12"/><line x1="4.9" y1="4.9" x2="6.7" y2="6.7"/><line x1="17.3" y1="17.3" x2="19.1" y2="19.1"/><line x1="4.9" y1="19.1" x2="6.7" y2="17.3"/><line x1="17.3" y1="6.7" x2="19.1" y2="4.9"/></svg>
+</button>
+<button id="timerBtn" aria-label="Show timer" aria-expanded="false" title="Timer">
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><line x1="12" y1="13.5" x2="12" y2="9.5"/><line x1="10" y1="2.5" x2="14" y2="2.5"/><line x1="12" y1="2.5" x2="12" y2="6"/><line x1="18.4" y1="6.6" x2="19.8" y2="5.2"/></svg>
+  <span id="timerText">0:00</span>
+</button>
+<button id="helpBtn" aria-label="How to play" title="How to play">?</button>
+<!-- make your own: a grid with a + at its open top-right corner -->
+<a id="createBtn" href="create/" aria-label="Make your own Danagram" title="Make your own">
+  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 4H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-5.5"/><line x1="18.5" y1="2" x2="18.5" y2="8.5"/><line x1="15.25" y1="5.25" x2="21.75" y2="5.25"/></svg>
+</a>
+</div>
+  <h1>Daily <span class="dana">Dana</span>gram</h1>
+  <div id="dailyLine"></div>
+</header>
+
+<div id="boardWrap"><div id="board"><div id="zone"></div></div></div>
+
+<div id="msg">Drag a piece, or tap it then tap a destination. Double-tap empty space to undo, triple-tap to redo.</div>
+
+<div class="actions">
+  <button class="btn icon" id="spreadBtn" aria-label="Spread singles to the edges" title="Spread singles out">
+    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="10" y="10" width="4" height="4" rx="0.5"/>
+      <polyline points="7 3 3 3 3 7"/><line x1="3" y1="3" x2="8.5" y2="8.5"/>
+      <polyline points="17 3 21 3 21 7"/><line x1="21" y1="3" x2="15.5" y2="8.5"/>
+      <polyline points="21 17 21 21 17 21"/><line x1="21" y1="21" x2="15.5" y2="15.5"/>
+      <polyline points="7 21 3 21 3 17"/><line x1="3" y1="21" x2="8.5" y2="15.5"/>
+    </svg>
+  </button>
+  <button class="btn icon" id="shuffleBtn" aria-label="Shuffle" title="Shuffle">
+    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/>
+      <polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/>
+      <line x1="4" y1="4" x2="9" y2="9"/>
+    </svg>
+  </button>
+  <button class="btn icon" id="undoBtn" aria-label="Undo" title="Undo" disabled>
+    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="9 14 4 9 9 4"/>
+      <path d="M20 19v-6a4 4 0 0 0-4-4H4"/>
+    </svg>
+  </button>
+  <button class="btn icon" id="redoBtn" aria-label="Redo" title="Redo" disabled>
+    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="15 14 20 9 15 4"/>
+      <path d="M4 19v-6a4 4 0 0 1 4-4h12"/>
+    </svg>
+  </button>
+  <!-- hidden: puzzles finish on their own now; kept for an easy return -->
+  <div class="check-group" id="checkGroup" hidden>
+    <button class="btn primary" id="submitBtn"><span class="check-label" id="checkLabel">Check</span></button>
+  </div>
+</div>
+
+<div id="drawer">
+  <div id="drawerTop">
+    <svg id="drawerTopSvg" aria-hidden="true" preserveAspectRatio="none">
+      <path id="drawerFillPath"/>
+      <path id="drawerEdgePath"/>
+    </svg>
+    <button id="drawerTab" aria-expanded="false">
+      <span class="tab-text">
+        <span class="tab-row">
+          <span id="drawerTabLabel">Word bank</span>
+          <svg class="chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </span>
+      </span>
+      <!-- with a Grid Check ready, this line charges the next one -->
+      <span class="next-charge" id="nextCharge" aria-hidden="true"><i id="nextChargeFill"></i></span>
+    </button>
+  </div>
+  <div id="drawerPanel">
+    <div class="bank-actions">
+      <button class="btn bank-check" id="bankCheckBtn" disabled>
+        <span class="bank-check-fill" aria-hidden="true"><i id="bankCheckFill"></i></span>
+        <span class="lbl lbl-check" id="bankCheckLabel">Grid Check</span>
+        <span class="lbl lbl-solve">Show solution</span>
+        <!-- the same label in white, clipped to the fill, so it reads on both colours -->
+        <span class="bank-check-over" aria-hidden="true">
+          <span class="lbl lbl-check" id="bankCheckLabelOver">Grid Check</span>
+          <span class="lbl lbl-solve">Show solution</span>
+        </span>
+        <span class="bank-badge" id="bankCheckBadge"></span>
+      </button>
+      <div class="bank-hint" id="bankHint"></div>
+    </div>
+    <div id="wordLists"></div>
+  </div>
+</div>
+
+<div class="meta">
+  <div class="nav">
+    <button id="prevBtn" aria-label="Previous puzzle">‹</button>
+    <span id="puzzleLabel">Puzzle 1 of 8</span>
+    <button id="nextBtn" aria-label="Next puzzle">›</button>
+  </div>
+</div>
+
+<div id="helpOverlay"><div class="card">
+  <button id="helpClose" aria-label="Close" title="Close">×</button>
+
+  <div class="help-page active" id="helpPage1">
+    <h2>How to play</h2>
+    <div class="help-body">
+      <div class="win-note">
+        <span class="win-demo" aria-hidden="true">
+            <svg class="win-grid" viewBox="0 0 56 56">
+              <rect x="0.6" y="0.6" width="54.8" height="54.8" rx="3"/>
+              <line x1="14" y1="0" x2="14" y2="56"/>
+              <line x1="0" y1="14" x2="56" y2="14"/>
+              <line x1="28" y1="0" x2="28" y2="56"/>
+              <line x1="0" y1="28" x2="56" y2="28"/>
+              <line x1="42" y1="0" x2="42" y2="56"/>
+              <line x1="0" y1="42" x2="56" y2="42"/>
+            </svg>
+            <span class="wcell" style="left:0px; top:0px; --r:0; --c:0"><span class="wr"><span class="wc2"><svg class="wchk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span></span></span>
+            <span class="wcell" style="left:14px; top:0px; --r:0; --c:1"><span class="wr"><span class="wc2"><svg class="wchk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span></span></span>
+            <span class="wcell" style="left:28px; top:0px; --r:0; --c:2"><span class="wr"><span class="wc2"><svg class="wchk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span></span></span>
+            <span class="wcell" style="left:42px; top:0px; --r:0; --c:3"><span class="wr"><span class="wc2"><svg class="wchk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span></span></span>
+            <span class="wcell" style="left:0px; top:14px; --r:1; --c:0"><span class="wr"><span class="wc2"><svg class="wchk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span></span></span>
+            <span class="wcell" style="left:14px; top:14px; --r:1; --c:1"><span class="wr"><span class="wc2"><svg class="wchk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span></span></span>
+            <span class="wcell" style="left:28px; top:14px; --r:1; --c:2"><span class="wr"><span class="wc2"><svg class="wchk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span></span></span>
+            <span class="wcell" style="left:42px; top:14px; --r:1; --c:3"><span class="wr"><span class="wc2"><svg class="wchk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span></span></span>
+            <span class="wcell" style="left:0px; top:28px; --r:2; --c:0"><span class="wr"><span class="wc2"><svg class="wchk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span></span></span>
+            <span class="wcell" style="left:14px; top:28px; --r:2; --c:1"><span class="wr"><span class="wc2"><svg class="wchk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span></span></span>
+            <span class="wcell" style="left:28px; top:28px; --r:2; --c:2"><span class="wr"><span class="wc2"><svg class="wchk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span></span></span>
+            <span class="wcell" style="left:42px; top:28px; --r:2; --c:3"><span class="wr"><span class="wc2"><svg class="wchk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span></span></span>
+            <span class="wcell" style="left:0px; top:42px; --r:3; --c:0"><span class="wr"><span class="wc2"><svg class="wchk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span></span></span>
+            <span class="wcell" style="left:14px; top:42px; --r:3; --c:1"><span class="wr"><span class="wc2"><svg class="wchk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span></span></span>
+            <span class="wcell" style="left:28px; top:42px; --r:3; --c:2"><span class="wr"><span class="wc2"><svg class="wchk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span></span></span>
+            <span class="wcell" style="left:42px; top:42px; --r:3; --c:3"><span class="wr"><span class="wc2"><svg class="wchk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span></span></span>
+            <span class="conf" style="--ax:-23px; --ay:-13px; background:var(--gold); animation-delay:0ms"></span>
+            <span class="conf" style="--ax:-23px; --ay:-23px; background:var(--accent); animation-delay:18ms"></span>
+            <span class="conf" style="--ax:-20px; --ay:-35px; background:var(--good); animation-delay:36ms"></span>
+            <span class="conf" style="--ax:-7px; --ay:-25px; background:var(--o1); animation-delay:54ms"></span>
+            <span class="conf" style="--ax:0px; --ay:-33px; background:var(--o2); animation-delay:72ms"></span>
+            <span class="conf" style="--ax:10px; --ay:-39px; background:var(--o4); animation-delay:90ms"></span>
+            <span class="conf" style="--ax:13px; --ay:-23px; background:var(--o6); animation-delay:108ms"></span>
+            <span class="conf" style="--ax:23px; --ay:-23px; background:var(--gold); animation-delay:126ms"></span>
+            <span class="conf" style="--ax:35px; --ay:-20px; background:var(--accent); animation-delay:144ms"></span>
+        </span>
+        <span class="win-line">To win, make a crossword:<br>every row and column a real word.</span>
+      </div>
+      <ul class="help-list">
+        <li>
+          <span class="move-demo" aria-hidden="true">
+            <span class="move-icon">
+              <span class="move-cell" style="left:6px"></span>
+              <span class="move-cell" style="left:40px"></span>
+              <span class="move-cell" style="left:74px"></span>
+              <span class="move-cell" style="left:108px"></span>
+              <span class="move-piece piece-w"><span class="mp-body"><span class="mp-l">W</span></span></span>
+              <span class="move-piece piece-o"><span class="mp-body"><span class="mp-l">O</span></span></span>
+              <span class="move-piece piece-rd"><span class="mp-body">
+                <span class="mp-l mp-a">R</span>
+                <span class="mp-seam"></span>
+                <span class="mp-l mp-b">D</span>
+              </span></span>
+              <svg class="word-circle" viewBox="0 0 144 48">
+                <path class="wc-path" d="M 133.2 10.1 C 142.9 15.4, 145.9 22.3, 139.5 28.7 C 133.2 35.2, 118.8 41.1, 100.5 44.4 C 82.2 47.8, 60.6 48.4, 42.5 46.4 C 24.5 44.4, 11.1 39.5, 5.3 33.6 C -0.6 27.7, 2.8 20.7, 12.6 14.9 C 22.4 9.0, 39.7 4.5, 58.4 2.5 C 77.2 0.5, 97.5 1.1, 112.9 4.2 C 128.3 7.4, 139.3 12.8, 141.2 19.1"/>
+              </svg>
+            </span>
+            <span class="vbadge vb-check">✓</span>
+          </span>
+          <span class="help-text"><b class="help-h">Unscramble tiles to make words</b>Drag a piece, or tap it and tell it where to go!</span>
+        </li>
+        <li>
+          <span class="bank-demo" aria-hidden="true">
+            <span class="bd-label">Word bank</span>
+            <span class="bd-bar"><i></i></span>
+          </span>
+          <span class="help-text"><b class="help-h">New words fill up your word bank</b>Every new word you make, and every new spot where two words cross, fills up your Grid Check.</span>
+        </li>
+        <li>
+          <span class="gc-row" aria-hidden="true">
+            <span class="gc-demo"><i class="gc-fill"></i><span class="gc-label">Grid Check</span></span>
+            <span class="mini-word">
+              <span class="mw-text">WORD</span>
+              <svg class="mw-circle" viewBox="0 0 48 22"><path class="mwc-path" d="M 42.3 6.1 C 45.3 8.0, 46.2 10.6, 44.3 13.0 C 42.4 15.3, 38.1 17.5, 32.6 18.6 C 27.1 19.8, 20.6 20.0, 15.2 19.2 C 9.8 18.4, 5.8 16.5, 4.0 14.3 C 2.2 12.1, 3.2 9.6, 6.1 7.4 C 9.1 5.3, 14.2 3.7, 19.9 3.0 C 25.5 2.3, 31.6 2.6, 36.2 3.8 C 40.8 5.0, 44.2 7.1, 44.7 9.4"/></svg>
+            </span>
+          </span>
+          <span class="help-text"><b class="help-h">Grid Check to sort your words</b>Grid Check lets you see which words on your board are in today’s solution…and which aren’t!</span>
+        </li>
+      </ul>
+      <p class="help-outro">Swap tiles and find words until you find today’s one and only solution!</p>
+    </div>
+    <div class="card-actions">
+      <button class="btn primary" id="closeHelp">Got it</button>
+      <div class="card-nav">
+        <a class="btn ghost" id="tutorialBtn" href="tutorial/">Start tutorial</a>
+        <button class="btn ghost" id="toTipsBtn">Tools &amp; Tips →</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="help-page" id="helpPage2">
+    <h2>Tools &amp; Tips</h2>
+    <div class="help-body">
+      <ul class="help-list">
+        <li>
+          <span class="hk-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 14 4 9 9 4"/><path d="M20 19v-6a4 4 0 0 0-4-4H4"/>
+            </svg>
+          </span>
+          <span><span class="hk">Undo/Redo</span> Move back and forth through your history of moves.</span>
+        </li>
+        <li>
+          <span class="hk-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/>
+              <polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/>
+              <line x1="4" y1="4" x2="9" y2="9"/>
+            </svg>
+          </span>
+          <span><span class="hk">Shuffle</span> Try out different board arrangements. A great way to find new words and get unstuck.</span>
+        </li>
+        <li>
+          <span class="hk-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="10" y="10" width="4" height="4" rx="0.5"/>
+              <polyline points="7 3 3 3 3 7"/><line x1="3" y1="3" x2="8.5" y2="8.5"/>
+              <polyline points="17 3 21 3 21 7"/><line x1="21" y1="3" x2="15.5" y2="8.5"/>
+              <polyline points="21 17 21 21 17 21"/><line x1="21" y1="21" x2="15.5" y2="15.5"/>
+              <polyline points="7 21 3 21 3 17"/><line x1="3" y1="21" x2="8.5" y2="15.5"/>
+            </svg>
+          </span>
+          <span><span class="hk">Scatter</span> Move the single letter tiles off to the edges. Sometimes, the best way to solve a Danagram is to start with arranging the larger Ominos.</span>
+        </li>
+        <li>
+          <span class="hk-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="9" width="18" height="6" rx="1.5"/><rect x="9" y="3" width="6" height="18" rx="1.5"/>
+            </svg>
+          </span>
+          <span><span class="hk">Cross words</span> Every new word charges your word bank, and so does every new spot where two words cross. Building crosswords charges it fastest.</span>
+        </li>
+      </ul>
+    </div>
+    <div class="card-actions">
+      <button class="btn primary" id="closeHelp2">Got it</button>
+      <div class="card-nav">
+        <button class="btn ghost" id="toPage1Btn">← Back</button>
+        <button class="btn ghost" id="toPage3Btn">Gestures →</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="help-page" id="helpPage3">
+    <h2>Gestures</h2>
+    <div class="help-body">
+      <ul class="help-list">
+        <li>
+          <span class="hk-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/>
+              <line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/>
+            </svg>
+          </span>
+          <span><span class="hk">Drag or tap</span> Drag a piece to move it, or tap a piece and then tap where it should go. Other pieces slide aside to make room.</span>
+        </li>
+        <li>
+          <span class="hk-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="4" y1="12" x2="20" y2="12"/><polyline points="15 7 20 12 15 17"/><polyline points="9 7 4 12 9 17"/>
+            </svg>
+          </span>
+          <span><span class="hk">Swipe</span> Swipe on an empty spot of the board to slide every tile that way. Keep going and the tiles wrap around.</span>
+        </li>
+        <li>
+          <span class="hk-icon tap-icon" aria-hidden="true">2×</span>
+          <span><span class="hk">Double-tap</span> Double-tap an empty spot of the board to undo your last move.</span>
+        </li>
+        <li>
+          <span class="hk-icon tap-icon" aria-hidden="true">3×</span>
+          <span><span class="hk">Triple-tap</span> Triple-tap an empty spot to redo it.</span>
+        </li>
+      </ul>
+    </div>
+    <div class="card-actions">
+      <button class="btn primary" id="closeHelp3">Got it</button>
+      <button class="btn ghost" id="toPage2Btn">← Back</button>
+    </div>
+    <!-- extras: make your own, feedback, and the stats switch -->
+    <div class="help-extras">
+      <a class="make-link" href="create/"><svg class="make-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-5.5"/><line x1="18.5" y1="2" x2="18.5" y2="8.5"/><line x1="15.25" y1="5.25" x2="21.75" y2="5.25"/></svg> Make your own Danagram ›</a>
+      <div class="help-tip stats-note">
+        <p>Danagram counts anonymous play stats (no accounts or cookies) to see how each puzzle plays.</p>
+        <label class="share-time stats-toggle">
+          <input type="checkbox" id="statsOptIn" checked><span class="st-switch" aria-hidden="true"></span>
+          <span>Share anonymous stats</span>
+        </label>
+      </div>
+      <button class="feedback-link" type="button">Have feedback?</button>
+    </div>
+  </div>
+
+  <div class="help-version">v0.36</div>
+</div></div>
+
+
+<!-- a custom puzzle's title and the creator's note -->
+<div id="introOverlay"><div class="card">
+  <div class="intro-kicker">A Danagram made by a player</div>
+  <h2 id="introTitle"></h2>
+  <p id="introNote"></p>
+  <div class="card-actions"><button class="btn primary" id="introPlay">Play</button></div>
+  <a class="make-link" href="create/"><svg class="make-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-5.5"/><line x1="18.5" y1="2" x2="18.5" y2="8.5"/><line x1="15.25" y1="5.25" x2="21.75" y2="5.25"/></svg> Make your own</a>
+</div></div>
+
+<div id="overlay"><div class="card">
+  <h2 id="cardTitle">Solution!</h2>
+  <div class="words" id="cardWords"></div>
+  <p id="cardBody"></p>
+  <div id="shareBlock"></div>
+  <!-- how hard was it? the player's stars, then Danagram's own score -->
+  <div class="rate" id="rateBlock" hidden>
+    <div class="rate-q" id="rateQ">How hard was it?</div>
+    <div class="rate-stars" id="rateStars" role="group" aria-label="Rate the difficulty">
+      <button data-r="1" aria-label="1 star: very easy">★</button><button data-r="2" aria-label="2 stars">★</button><button data-r="3" aria-label="3 stars">★</button><button data-r="4" aria-label="4 stars">★</button><button data-r="5" aria-label="5 stars: very hard">★</button>
+    </div>
+    <div class="rate-reveal" id="rateReveal" hidden></div>
+  </div>
+  <label class="share-time" id="shareTimeRow" hidden>
+    <input type="checkbox" id="shareTime"><span class="st-switch" aria-hidden="true"></span>
+    <span>Share my time</span>
+  </label>
+  <div id="nextIn"></div>
+  <div id="shareNote"></div>
+  <textarea id="shareFallback" readonly rows="5"></textarea>
+
+  <div class="card-actions">
+    <button class="btn primary" id="shareBtn">Share result</button>
+    <button class="btn ghost" id="closeCard">Admire puzzle</button>
+  </div>
+  <button class="feedback-link" type="button">Have feedback?</button>
+</div></div>
+
+<!-- feedback: a heads-up before sending players off to the Google Form -->
+<div id="feedbackOverlay" role="dialog" aria-modal="true" aria-labelledby="feedbackTitle"><div class="card">
+  <h2 id="feedbackTitle">Feedback?</h2>
+  <p>Danagram is still in a test phase, so any feedback is really helpful! Clicking below will take you
+    to a Google Form I’m using to collect thoughts and feedback of any kind.</p>
+  <p>Thanks so much for playing!<br>– Dave</p>
+  <div class="card-actions">
+    <a class="btn primary" id="feedbackGo" href="https://docs.google.com/forms/d/e/1FAIpQLSehm1ydJiRD7WyQFDuEnU9IFkXtdNgKI82xM7VrISZr-mqpYg/viewform" target="_blank" rel="noopener">Continue</a>
+    <button class="btn ghost" id="feedbackCancel" type="button">Cancel</button>
+  </div>
+</div></div>
+
+<script src="data/words.js"></script>
+<script src="data/puzzles.js"></script>
+<script src="data/schedule.js"></script>
+<script src="data/word_points.js"></script>
+<script src="themes.js"></script>
+<script src="solver.js"></script>
+<script src="starter/starter.js"></script>
+<script src="game.js"></script>
+
+</body>
+</html>
