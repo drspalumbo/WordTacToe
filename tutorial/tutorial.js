@@ -131,6 +131,7 @@ function countBoard(h) {
 //            bubble's own place above the board
 //   lit      lines of the 4×4 (0–3 rows, 4–7 columns) to keep bright; the rest fades
 //   spot     like at: everything but this darkens
+//   after    the sentence so far: shown softer, with the text carrying on from it
 //   buttons  [{label, href, primary}]
 let onBubble = null, said = {};
 function advance() {
@@ -142,7 +143,8 @@ bubble.addEventListener('click', e => { if (!e.target.closest('a, button')) adva
 function say(text, o = {}) {
   said = o;
   const t = bubble.querySelector('.tb-text');
-  t.innerHTML = (Array.isArray(text) ? text : [text]).map(p => `<p>${p}</p>`).join('');
+  t.innerHTML = o.after ? `<p><span class="tb-said">${o.after}</span> <span class="tb-new">${text}</span></p>`
+                        : (Array.isArray(text) ? text : [text]).map(p => `<p>${p}</p>`).join('');
   const b = bubble.querySelector('.tb-buttons');
   b.hidden = !o.buttons;
   b.innerHTML = (o.buttons || []).map(x =>
@@ -153,7 +155,8 @@ function say(text, o = {}) {
   spot(o.spot);
   place();
   setTimeout(() => { if (said === o) { place(); spot(o.spot); } }, 380);   // after a drawer or menu has moved
-  if (t.animate) t.animate([{ opacity: 0, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }],
+  const fresh = o.after ? t.querySelector('.tb-new') : t;
+  if (fresh.animate) fresh.animate([{ opacity: 0, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }],
                            { duration: 260, easing: 'ease-out' });
 }
 function rectOf(x) {
@@ -251,6 +254,18 @@ function runner() {
       say(text, o);
       if (!o.more) { updateNav(); return guard(Promise.resolve()); }
       const p = guard(new Promise(res => { onBubble = res; }));
+      updateNav();
+      return p;
+    },
+    // say it, and go on at a tap / Next or when the player does one of these
+    moreOr: (text, o, ...kinds) => {
+      say(text, Object.assign({}, o, { more: true }));
+      let done = false;
+      const p = guard(new Promise(res => {
+        const finish = () => { if (done) return; done = true; if (onBubble === finish) onBubble = null; updateNav(); res(); };
+        onBubble = finish;
+        waiters.push({ test: e => e.type === 'action' && kinds.includes(e.kind), res: finish });
+      }));
       updateNav();
       return p;
     },
@@ -500,8 +515,9 @@ async function stepWords(t, from) {
   lock(true);
   const W = found.w.toUpperCase();
   playVerdict(lineEls(found.i), true);
-  await t.say(`Nice! You spelled <b>${W}</b>! I won’t tell you yet if that’s in today’s solution, ` +
-              'but it will go into your word bank', { more: true, lit: [found.i], at: markOf(found.i) });
+  const nice = `Nice! You spelled <b>${W}</b>! I won’t tell you yet if that’s in today’s solution, ` +
+               'but it will go into your word bank';
+  await t.say(nice, { more: true, lit: [found.i], at: markOf(found.i) });
   h.seen.push(found.w); h.found.unshift(found.w);
   root.classList.remove('tut-nodrawer');
   const d = document.getElementById('drawer');
@@ -509,7 +525,7 @@ async function stepWords(t, from) {
   document.getElementById('drawerTab').setAttribute('aria-expanded', 'true');
   renderWordLists(found.w);
   await t.say('so you can remember the words you’ve spelled so far.',
-              { more: true, float: true, at: 'drawerTab' });
+              { more: true, float: true, at: 'drawerTab', after: nice });
   d.classList.remove('open');
   document.getElementById('drawerTab').setAttribute('aria-expanded', 'false');
   said = {}; place();                              // back above the board, the words still showing
@@ -583,8 +599,9 @@ async function stepCheck(t) {
   const circled = sorted(h.inList), crossed = sorted(h.outList);
   await t.say('Words that are circled are in today’s solution,',
               { more: true, lit: circled, at: markOf(circled[circled.length - 1]) });
-  await t.say('words that are crossed out are real words, but they’re NOT in today’s solution. Don’t let ' +
-              'them distract you.', { more: true, lit: crossed, at: markOf(crossed[0]) });
+  await t.say('words that are scribbled out are real words, but they’re NOT in today’s solution. Don’t let ' +
+              'them distract you.', { more: true, lit: crossed, at: markOf(crossed[0]),
+                                      after: 'Words that are circled are in today’s solution,' });
   await t.say('Grid Checks help you gather information and will point you in the right direction, ' +
               'but you have to earn them.', { more: true });
   d.classList.add('open');
@@ -616,22 +633,16 @@ async function stepButtons(t) {
   updateSuper();
   fit();
   const by = id => ({ float: true, at: id });
-  t.say('Finally, some buttons to help you on your way to solve.', by('shuffleBtn'));
+  // each button pulses; pressing it (or Next) brings up what it does
   pulse('shuffleBtn');
-  await t.action('shuffle');
-  clearPulses();
-  t.say('Shuffle will help you try new configurations to jumpstart your thinking', by('shuffleBtn'));
-  pulse('spreadBtn');
-  await t.action('scatter');
-  clearPulses();
-  t.say('Scatter will move single tiles off the grid, and leave you with only “Ominos.” Placing ' +
-        'Ominos first can be a great way to start your way to a solution.', by('spreadBtn'));
-  pulse('undoBtn');
-  await t.action('undo');
-  clearPulses();
-  t.say('You can always Undo your moves, so don’t be afraid to try new ideas!', by('undoBtn'));
-  pulse('redoBtn');
-  await t.action('redo');
+  await t.moreOr('Now, check out these helpful buttons', by('shuffleBtn'), 'shuffle');
+  clearPulses(); pulse('spreadBtn');
+  await t.moreOr('Shuffle will help you try new configurations to jumpstart your thinking', by('shuffleBtn'), 'scatter');
+  clearPulses(); pulse('undoBtn');
+  await t.moreOr('Scatter will move single tiles off the grid, and leave you with only “Ominos.” Placing ' +
+                 'Ominos first can be a great way to start your way to a solution.', by('spreadBtn'), 'undo');
+  clearPulses(); pulse('redoBtn');
+  await t.moreOr('You can always Undo your moves, so don’t be afraid to try new ideas!', by('undoBtn'), 'redo');
   clearPulses();
   t.say('You can Redo when you Undo as well.', by('redoBtn'));
   pulse('tutNext');
@@ -689,6 +700,11 @@ async function stepMenu(t) {
     await t.say(text, { more: true, at: id });
   };
   await t.wait(300);
+  pulse('menuBtn');
+  const opened = () => told('menu');
+  document.getElementById('menuBtn').addEventListener('click', opened);
+  await t.moreOr('Finally, let’s go through the menu', { at: 'menuBtn' }, 'menu')
+    .finally(() => document.getElementById('menuBtn').removeEventListener('click', opened));
   await item('themeBtn', 'Switch between light and dark mode');
   await item('timerBtn', 'Show and hide your timer');
   await item('helpBtn', 'Open up instructions, or re-enter this tutorial, or send feedback');

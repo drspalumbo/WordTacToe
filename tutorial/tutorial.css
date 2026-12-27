@@ -112,3 +112,5 @@ html.tut-nodrawer #drawer{transform:translateY(calc(100% + 12px)); pointer-event
   .tut-pulse{animation:none; box-shadow:0 0 0 3px var(--accent);}
   #tutBubble.more .tb-more{animation:none;}
 }
+/* a sentence carried on from the last bubble: the part already read, softer */
+.tb-said{color:var(--ink-soft);}
