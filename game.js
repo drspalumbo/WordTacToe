@@ -242,7 +242,13 @@ let state = {
   hints: PUZZLES.map(() => ({ seen: [], crossings: [], charge: 0, spent: 0,
                               found: [], inList: [], outList: [], history: [] })),
 };
-const HINT_THRESHOLD = 12;     // charge points needed per Super Check
+// charge points needed per Super Check: 8 through #81, 12 from #82 on (custom
+// puzzles go by today's number), so nobody's day changes under them
+const HINT_COST_FROM = 82;
+function hintCost(idx = state.idx) {
+  const n = isCustom(idx) ? dayIndex() + 1 : dayNumber(idx);
+  return n >= HINT_COST_FROM ? 12 : 8;
+}
 let S = 72, GAP = 3;
 
 const board = document.getElementById('board');
@@ -1040,8 +1046,8 @@ function bumpMeter(points, idx = state.idx) {
   saveProgress(idx);
   // just earned a Grid Check on the puzzle being played → show it off
   if (idx === state.idx && !isSolved(idx) &&
-      Math.floor(h.charge / HINT_THRESHOLD) > Math.floor(before / HINT_THRESHOLD))
-    celebrateCharge(before < HINT_THRESHOLD ? (before % HINT_THRESHOLD) / HINT_THRESHOLD : 1);
+      Math.floor(h.charge / hintCost(idx)) > Math.floor(before / hintCost(idx)))
+    celebrateCharge(before < hintCost(idx) ? (before % hintCost(idx)) / hintCost(idx) : 1);
 }
 
 // A Grid Check was just earned: peek the drawer up to the button, let it fill the
@@ -1503,10 +1509,10 @@ function setBtnState(mode) {              // '' | 'checking' | 'supering'
 function updateSuper() {
   const v = meterValue();
   const solved = isSolved();
-  const stacks = Math.floor(v / HINT_THRESHOLD);
+  const stacks = Math.floor(v / hintCost());
   const ready = stacks >= 1;
   // solved: the button turns purple and becomes Show solution
-  const pct = ((ready || solved ? 1 : (v % HINT_THRESHOLD) / HINT_THRESHOLD) * 100).toFixed(0) + '%';
+  const pct = ((ready || solved ? 1 : (v % hintCost()) / hintCost()) * 100).toFixed(0) + '%';
   document.getElementById('drawerTab').classList.toggle('charged', ready && !solved);
   document.getElementById('drawerTab').classList.toggle('solved', solved);
   const badge = document.getElementById('bankCheckBadge');   // ×N lives on the button only
@@ -1514,7 +1520,7 @@ function updateSuper() {
   badge.classList.toggle('show', stacks >= 2 && !solved);
   document.getElementById('nextCharge').classList.toggle('show', ready && !solved);
   document.getElementById('nextChargeFill').style.width =
-    (ready ? (v % HINT_THRESHOLD) / HINT_THRESHOLD * 100 : 0).toFixed(0) + '%';
+    (ready ? (v % hintCost()) / hintCost() * 100 : 0).toFixed(0) + '%';
   const btn = document.getElementById('bankCheckBtn');
   btn.classList.toggle('solution', solved);
   // uncharged still takes a tap (it shakes and explains); only a running check blocks it
@@ -1538,9 +1544,9 @@ function doSuperCheck() {
   if (isSolved()) { showSolution(); return; }
   if (state.busy) return;
   const v = meterValue();
-  if (v < HINT_THRESHOLD) {                   // not charged yet: shake, then say why
+  if (v < hintCost()) {                    // not charged yet: shake, then say why
     shakeButton(document.getElementById('bankCheckBtn'));
-    setBankHint(`Make new words to charge it (${v} of ${HINT_THRESHOLD}).`);
+    setBankHint(`Make new words to charge it (${v} of ${hintCost()}).`);
     return;
   }
   const say = setBankHint;
@@ -1798,7 +1804,7 @@ async function runCheck(superMode) {
   document.querySelectorAll('.letter').forEach(el => el.classList.remove('nod', 'shake'));
 
   if (superMode) {
-    h.charge = Math.max(0, h.charge - HINT_THRESHOLD);
+    h.charge = Math.max(0, h.charge - hintCost());
     h.spent++;
     h.inList.sort(); h.outList.sort();
     updateSuper();

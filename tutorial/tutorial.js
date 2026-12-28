@@ -581,7 +581,7 @@ async function stepCheck(t) {
   countBoard(h);
   if (!h.seen.includes('word')) { h.seen.push('word'); h.found.push('word'); }
   // charged so that the swaps below fill it
-  h.charge = Math.max(1, HINT_THRESHOLD - CHECK.points);
+  h.charge = Math.max(1, hintCost() - CHECK.points);
   updateSuper();
   lock(true);
   fit();
@@ -596,7 +596,7 @@ async function stepCheck(t) {
   t.say(charging);
   await t.wait(400);
   for (const [pi, to] of CHECK.moves) await demoMove(t, pi, to);
-  while (meterValue() < HINT_THRESHOLD) await t.wait(200);
+  while (meterValue() < hintCost()) await t.wait(200);
   await t.wait(1600);
   t.say('Now it’s ready to be used. <strong>Hit the button</strong> to see what it does', { float: true, at: 'bankCheckBtn' });
   pulse('bankCheckBtn');
