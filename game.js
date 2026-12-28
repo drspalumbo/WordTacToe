@@ -242,7 +242,7 @@ let state = {
   hints: PUZZLES.map(() => ({ seen: [], crossings: [], charge: 0, spent: 0,
                               found: [], inList: [], outList: [], history: [] })),
 };
-const HINT_THRESHOLD = 8;      // charge points needed per Super Check
+const HINT_THRESHOLD = 12;     // charge points needed per Super Check
 let S = 72, GAP = 3;
 
 const board = document.getElementById('board');
