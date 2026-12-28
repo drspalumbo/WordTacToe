@@ -117,3 +117,6 @@ html.tut-nodrawer #drawer{transform:translateY(calc(100% + 12px)); pointer-event
 /* a hello, in front of the middle of the board */
 #tutBubble.center{font-size:17px; text-align:center; padding:16px 44px 16px 18px;}
 #tutBubble.center::after{display:none;}
+/* key phrases, for skimming: heavier, in the text’s own color (blue stays for the
+   puzzle's words, like WORD) */
+#tutBubble strong{font-weight:800; color:inherit;}

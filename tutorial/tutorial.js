@@ -37,7 +37,7 @@ const CHECK = {
   start: [[[2,3]],[[1,3]],[[4,3],[4,4]],[[2,2],[3,2],[3,3],[3,4]],[[2,1],[3,1],[4,1],[4,2]],[[1,1],[1,2]],[[1,4]],[[2,4]]],
   moves: [[0,[1,4]],[1,[2,4]]],
   points: 6,
-  example: { line: 7, text: 'See <b>WORD</b>? It’s circled, because WORD is in the solution. But there it runs across, not down, and it uses the R of the RD.' },
+  example: { line: 7, text: 'See <b>WORD</b>? It’s <strong>circled</strong>, because WORD is in the solution. But there it <strong>runs across, not down</strong>, and it uses <strong>the R of the RD</strong>.' },
 };
 
 const STEPS = [null,
@@ -429,9 +429,9 @@ async function stepGoal(t) {
   load(IDX.demo);
   lock(true);
   fit();
-  await t.say('Hello and welcome to the Danagram, a daily word puzzle!', { more: true, center: true });
-  t.say('Every day there is a new set of tiles, and your goal is to unscramble them into ' +
-        'a crossword, where every Row and every Column makes a word.');
+  await t.say('Hello and welcome to the <strong>Danagram</strong>, a <strong>daily word puzzle</strong>!', { more: true, center: true });
+  t.say('Every day there is a new set of tiles, and your goal is to <strong>unscramble</strong> them into ' +
+        '<strong>a crossword</strong>, where <strong>every Row and every Column makes a word</strong>.');
   await t.wait(2600);
   // the puzzle solves itself, biggest pieces first, each one sliding to its place
   const P = PUZZLES[state.idx];
@@ -468,8 +468,8 @@ async function stepMoving(t, from) {
   state.pieces.forEach((p, i) => p.tiles.forEach(el => el.animate && el.animate(
     [{ transform: el.style.transform + ' scale(.4)', opacity: 0 }, { transform: el.style.transform, opacity: 1 }],
     { duration: 380, delay: 120 + i * 90, easing: 'cubic-bezier(.3,1.4,.5,1)', fill: 'backwards' })));
-  t.say('Go ahead and try moving tiles around to make a <b>WORD</b>. Tap or drag tiles to move them ' +
-        'around. Tiles can never be rotated, just moved. (That makes it easier, not harder, trust me!)',
+  t.say('Go ahead and try moving tiles around to make a <b>WORD</b>. <strong>Tap or drag</strong> tiles to move them ' +
+        'around. Tiles can <strong>never be rotated</strong>, just moved. (That makes it easier, not harder, trust me!)',
         { at: [1, 2.5] });
   await t.wait(1600);
   ring('taps', [state.pieces[0].cells[0], [1, 1]]);       // tap the W, then the first square
@@ -513,7 +513,7 @@ async function stepWords(t, from) {
       { duration: 560, delay: 80 + (i - 3) * 75, easing: 'cubic-bezier(.3,1.2,.5,1)', fill: 'backwards' }));
   });
   await t.wait(900);
-  t.say('Now just keep doing that to solve the puzzle!');
+  t.say('Now just keep doing that to <strong>solve the puzzle</strong>!');
   // the first new word: the game's scoring waits while this shows it off
   const newWord = () => {
     let f = null;
@@ -526,7 +526,7 @@ async function stepWords(t, from) {
   const W = found.w.toUpperCase();
   playVerdict(lineEls(found.i), true);
   const nice = `Nice! You spelled <b>${W}</b>! I won’t tell you yet if that’s in today’s solution, ` +
-               'but it will go into your word bank';
+               'but it will go into your <strong>word bank</strong>';
   await t.say(nice, { more: true, lit: [found.i], at: markOf(found.i) });
   h.seen.push(found.w); h.found.unshift(found.w);
   root.classList.remove('tut-nodrawer');
@@ -534,7 +534,7 @@ async function stepWords(t, from) {
   d.classList.add('open');
   document.getElementById('drawerTab').setAttribute('aria-expanded', 'true');
   renderWordLists(found.w);
-  await t.say('so you can remember the words you’ve spelled so far.',
+  await t.say('so you can <strong>remember the words</strong> you’ve spelled so far.',
               { more: true, float: true, at: 'drawerTab', after: nice });
   d.classList.remove('open');
   document.getElementById('drawerTab').setAttribute('aria-expanded', 'false');
@@ -561,16 +561,16 @@ async function stepWords(t, from) {
   flyDot({ getBoundingClientRect: () => dotAt }, 0);
   spot('bankCheckBtn');
   await t.wait(900);
-  await t.say('That’s right, spelling new words charges up your special power, “Grid Check.”',
+  await t.say('That’s right, <strong>spelling new words charges up</strong> your special power, “<strong>Grid Check</strong>.”',
               { more: true, float: true, at: 'bankCheckBtn', spot: 'bankCheckBtn' });
-  t.say('We’ll get to that next, but you’re welcome to keep playing on this step to find more words ' +
+  t.say('We’ll get to that next, but you’re welcome to keep playing on this step to <strong>find more words</strong> ' +
         'and crossings.');
   HOOKS.noScore = false;
   lastLines = targetLines();
   lock(false);
   await t.win();
-  t.say('Hey great job! That’s the solution! You’ve definitely got the basics and are ready to try ' +
-        'today’s puzzle, but there are still some more advanced things to learn, if you’d like.');
+  t.say('Hey great job! <strong>That’s the solution!</strong> You’ve definitely got the basics and are <strong>ready to try</strong> ' +
+        '<strong>today’s puzzle</strong>, but there are still some more advanced things to learn, if you’d like.');
   pulse('tutNext', 'tutEnd');
 }
 
@@ -586,11 +586,11 @@ async function stepCheck(t) {
   lock(true);
   fit();
   const gc = { float: true, at: 'bankCheckBtn', spot: 'bankCheckBtn' };
-  await t.say('Now let’s get into the more advanced stuff: the Grid Check! You don’t need it to ' +
-              'solve the puzzle, but it will definitely help if you’re stuck on a challenging day!', { more: true, ...gc });
+  await t.say('Now let’s get into the more advanced stuff: the <strong>Grid Check</strong>! You <strong>don’t need it</strong> to ' +
+              'solve the puzzle, but it will definitely <strong>help if you’re stuck</strong> on a challenging day!', { more: true, ...gc });
   const d = document.getElementById('drawer');
   d.classList.add('open');
-  const charging = 'As you spell new words, and get new crossings, your Grid Check will charge up.';
+  const charging = 'As you spell <strong>new words</strong>, and get <strong>new crossings</strong>, your Grid Check will <strong>charge up</strong>.';
   await t.say(charging, { more: true, ...gc });
   d.classList.remove('open');
   t.say(charging);
@@ -598,7 +598,7 @@ async function stepCheck(t) {
   for (const [pi, to] of CHECK.moves) await demoMove(t, pi, to);
   while (meterValue() < HINT_THRESHOLD) await t.wait(200);
   await t.wait(1600);
-  t.say('Now it’s ready to be used. Hit the button to see what it does', { float: true, at: 'bankCheckBtn' });
+  t.say('Now it’s ready to be used. <strong>Hit the button</strong> to see what it does', { float: true, at: 'bankCheckBtn' });
   pulse('bankCheckBtn');
   await t.checked();
   clearPulses();
@@ -607,32 +607,32 @@ async function stepCheck(t) {
   // the marks one kind at a time, the rest faded
   const lines = targetLines(), sorted = l => lines.map((w, i) => l.includes(w) ? i : -1).filter(i => i >= 0);
   const circled = sorted(h.inList), crossed = sorted(h.outList);
-  await t.say('Words that are circled are in today’s solution,',
+  await t.say('Words that are <strong>circled</strong> are <strong>in today’s solution</strong>,',
               { more: true, lit: circled, at: markOf(circled[circled.length - 1]) });
-  await t.say('words that are scribbled out are real words, but they’re NOT in today’s solution. Don’t let ' +
+  await t.say('words that are <strong>scribbled out</strong> are real words, but they’re <strong>NOT in today’s solution</strong>. Don’t let ' +
               'them distract you.', { more: true, lit: crossed, at: markOf(crossed[0]),
-                                      after: 'Words that are circled are in today’s solution,' });
-  await t.say('Grid Checks help you gather information and will point you in the right direction, ' +
-              'but you have to earn them.', { more: true });
+                                      after: 'Words that are <strong>circled</strong> are <strong>in today’s solution</strong>,' });
+  await t.say('Grid Checks help you <strong>gather information</strong> and will <strong>point you in the right direction</strong>, ' +
+              'but you have to <strong>earn them</strong>.', { more: true });
   d.classList.add('open');
-  await t.say('You can always check your word bank to revisit your Grid Checked words.',
+  await t.say('You can always <strong>check your word bank</strong> to revisit your Grid Checked words.',
               { more: true, float: true, at: 'drawerTab' });
   d.classList.remove('open');
-  await t.say('Keep in mind, if a word appears in the solution, it doesn’t mean it appears in the same ' +
-              'direction or with the same tiles you used when you checked it.', { more: true });
+  await t.say('Keep in mind, if a word appears in the solution, it <strong>doesn’t mean</strong> it appears in the same ' +
+              '<strong>direction</strong> or with the <strong>same tiles</strong> you used when you checked it.', { more: true });
   const ex = CHECK.example;
   playVerdict(lineEls(ex.line), true);
   await t.say(ex.text, { more: true, lit: [ex.line], at: markOf(ex.line) });
-  await t.say('You may not always use it, but a Grid Check is your best friend on challenging days where ' +
+  await t.say('You may not always use it, but a Grid Check is your <strong>best friend on challenging days</strong> where ' +
               'there are LOTS of potential words to spell. It will help you narrow down your way to the ' +
               'real solution.', { more: true });
   lock(false);
   const go2 = [{ label: 'Starter puzzle', href: STARTER_URL, primary: true },
                { label: 'Today’s puzzle', href: TODAY }];
-  await t.say('Now you’re really ready to try one on your own! You can try a good first puzzle, or if ' +
-              'you’re up for the challenge, Today’s Puzzle. Challenge depends on the day (Mondays are easy, ' +
-              'Sundays are hard)!', { more: true, buttons: go2 });
-  t.say('You can also keep going with the tutorial to learn more advanced techniques.', { buttons: go2 });
+  await t.say('Now you’re really ready to try one on your own! You can try <strong>a good first puzzle</strong>, or if ' +
+              'you’re up for the challenge, <strong>Today’s Puzzle</strong>. Challenge depends on the day (<strong>Mondays are easy</strong>, ' +
+              '<strong>Sundays are hard</strong>)!', { more: true, buttons: go2 });
+  t.say('You can also keep going with the tutorial to learn <strong>more advanced techniques</strong>.', { buttons: go2 });
   pulse('tutNext');
 }
 
@@ -645,16 +645,16 @@ async function stepButtons(t) {
   const by = id => ({ float: true, at: id });
   // each button pulses; pressing it (or Next) brings up what it does
   pulse('shuffleBtn');
-  await t.moreOr('Now, check out these helpful buttons', by('shuffleBtn'), 'shuffle');
+  await t.moreOr('Now, check out these <strong>helpful buttons</strong>', by('shuffleBtn'), 'shuffle');
   clearPulses(); pulse('spreadBtn');
-  await t.moreOr('Shuffle will help you try new configurations to jumpstart your thinking', by('shuffleBtn'), 'scatter');
+  await t.moreOr('<strong>Shuffle</strong> will help you <strong>try new configurations</strong> to jumpstart your thinking', by('shuffleBtn'), 'scatter');
   clearPulses(); pulse('undoBtn');
-  await t.moreOr('Scatter will move single tiles off the grid, and leave you with only “Ominos.” Placing ' +
-                 'Ominos first can be a great way to start your way to a solution.', by('spreadBtn'), 'undo');
+  await t.moreOr('<strong>Scatter</strong> will move <strong>single tiles off the grid</strong>, and leave you with only “Ominos.” Placing ' +
+                 '<strong>Ominos first</strong> can be a great way to start your way to a solution.', by('spreadBtn'), 'undo');
   clearPulses(); pulse('redoBtn');
-  await t.moreOr('You can always Undo your moves, so don’t be afraid to try new ideas!', by('undoBtn'), 'redo');
+  await t.moreOr('You can always <strong>Undo</strong> your moves, so don’t be afraid to try new ideas!', by('undoBtn'), 'redo');
   clearPulses();
-  t.say('After you Undo, you can Redo as well.', by('redoBtn'));
+  t.say('After you Undo, you can <strong>Redo</strong> as well.', by('redoBtn'));
   pulse('tutNext');
 }
 
@@ -668,7 +668,7 @@ async function stepGestures(t) {
   lock(true);
   const single = state.pieces.findIndex(p => p.cells.length === 1 && p.cells[0][0] >= 1 && p.cells[0][0] <= 4);
   const blank = (() => { for (const c of [[5, 0], [5, 5], [0, 0], [0, 5]]) if (!at(...c)) return c; return [5, 0]; })();
-  const gestures = 'You don’t actually need the buttons to be able to Undo and Redo. Try double-tapping somewhere blank';
+  const gestures = 'You don’t actually need the buttons to be able to Undo and Redo. Try <strong>double-tapping</strong> somewhere blank';
   t.say(gestures);
   await t.wait(500);
   if (single >= 0) await demoMove(t, single, [0, 2]);   // up top: the gestures go below, by the thumb
@@ -680,11 +680,11 @@ async function stepGestures(t) {
   ring('double', [e]);
   await t.action('tap-undo');
   e = empty();
-  t.say('Triple-tap will Redo', { at: e });
+  t.say('<strong>Triple-tap</strong> will Redo', { at: e });
   ring('triple', [e]);
   await t.action('tap-redo');
   const s = empty();
-  t.say('You can also use swipes to move the whole board at once! This will help you rearrange whole ' +
+  t.say('You can also use <strong>swipes</strong> to <strong>move the whole board</strong> at once! This will help you rearrange whole ' +
         'rows or columns without breaking up your words', { at: [s[0], s[1] < 3 ? s[1] + 1 : s[1] - 1] });
   ring('swipe', [s, [s[0], s[1] < 3 ? s[1] + 2 : s[1] - 2]]);
   await t.action('swipe');
@@ -714,17 +714,17 @@ async function stepMenu(t) {
   pulse('menuBtn');
   const opened = () => told('menu');
   document.getElementById('menuBtn').addEventListener('click', opened);
-  await t.moreOr('Finally, let’s go through the menu', { at: 'menuBtn' }, 'menu')
+  await t.moreOr('Finally, let’s go through the <strong>menu</strong>', { at: 'menuBtn' }, 'menu')
     .finally(() => document.getElementById('menuBtn').removeEventListener('click', opened));
-  await item('themeBtn', 'Switch between light and dark mode');
-  await item('timerBtn', 'Show and hide your timer');
-  await item('helpBtn', 'Open up instructions, or re-enter this tutorial, or send feedback');
-  await item('createBtn', 'Create and share your own Danagrams!');
+  await item('themeBtn', 'Switch between <strong>light and dark mode</strong>');
+  await item('timerBtn', 'Show and hide your <strong>timer</strong>');
+  await item('helpBtn', 'Open up <strong>instructions</strong>, or <strong>re-enter this tutorial</strong>, or <strong>send feedback</strong>');
+  await item('createBtn', '<strong>Create and share</strong> your own Danagrams!');
   clearPulses(); setMenu(false); clear(false);
-  t.say(['Okay, now you’re REALLY ready. It’s time to try out a puzzle! You can try the starter puzzle ' +
-         'or jump into today’s.',
+  t.say(['Okay, now you’re <strong>REALLY ready</strong>. It’s time to try out a puzzle! You can try the <strong>starter puzzle</strong> ' +
+         'or jump into <strong>today’s</strong>.',
          'Thanks for making it all the way through the tutorial. If something is still confusing, don’t ' +
-         'be afraid to send me (my name’s Dave!) feedback from the Help (?) menu.'],
+         'be afraid to send me (my name’s Dave!) <strong>feedback from the Help (?) menu</strong>.'],
         { buttons: [{ label: 'Today’s puzzle', href: TODAY, primary: true },
                     { label: 'Starter puzzle', href: STARTER_URL }] });
 }
