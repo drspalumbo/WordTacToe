@@ -878,6 +878,7 @@ const DRAG_THRESHOLD = 4;
 const SWIPE_MIN = 30;            // px: a press on empty space that travels this far is a swipe
 
 board.addEventListener('pointerdown', e => {
+  stopIntroHops();
   if (state.busy) return;
   e.preventDefault();
   board.setPointerCapture(e.pointerId);
@@ -2095,10 +2096,13 @@ function onWin(g) {
 // The creator's chosen letters hop one after another, a real parabola each
 // (y = -4h·t(1-t), sampled), with a little squash on landing. Cells are 0-15 of the
 // target 4×4. Resolves when the last one lands (at once under reduced motion).
-function hopWave(cells, byTile = false) {
+// height is a fraction of a tile.
+const hopAnims = [];
+let introHopRun = 0;                             // bumped to stop the intro hops
+function hopWave(cells, byTile = false, height = 0.42) {
   const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduce) return Promise.resolve();
-  const off = innerOff(), occ = occupancy(), STEP = 150, DUR = 560, H = Math.round(S * 0.42);
+  const off = innerOff(), occ = occupancy(), STEP = 150, DUR = 560, H = Math.round(S * height);
   // byTile: the tile that belongs at that cell of the answer, wherever it is now
   const owner = new Map();
   PUZZLES[state.idx].pieces.forEach((p, pi) => p.cells.forEach(([r, c], ci) => owner.set(r * 4 + c, { pi, ci })));
@@ -2115,10 +2119,30 @@ function hopWave(cells, byTile = false) {
     const tile = hit && state.pieces[hit.pi].tiles[hit.ci];
     const letter = tile && tile.querySelector('.letter');
     if (!letter || !letter.animate) return;
-    letter.animate(frames, { duration: DUR, delay: n * STEP, easing: 'linear' });
+    const a = letter.animate(frames, { duration: DUR, delay: n * STEP, easing: 'linear' });
+    hopAnims.push(a);
+    a.onfinish = () => { const i = hopAnims.indexOf(a); if (i !== -1) hopAnims.splice(i, 1); };
     last = n * STEP + DUR;
   });
   return new Promise(res => setTimeout(res, last + 250));
+}
+// The intro hops: half height, again and again with a rest between, until the
+// player touches the board (or the puzzle changes)
+const INTRO_HOP_H = 0.21, INTRO_HOP_REST = 1400;
+function introHops(P, idx, first) {
+  const run = ++introHopRun;
+  const wave = () => {
+    if (run !== introHopRun || state.idx !== idx || isSolved()) return;
+    hopWave(P.introHop, true, INTRO_HOP_H).then(() => {
+      if (first) { first(); first = null; }
+      if (run === introHopRun) setTimeout(wave, INTRO_HOP_REST);
+    });
+  };
+  wave();
+}
+function stopIntroHops() {
+  introHopRun++;
+  hopAnims.splice(0).forEach(a => a.cancel());
 }
 // When a puzzle is on screen with no card over the board (how to play, the creator's
 // note), its intro hops play (on opening only) and then the clock starts.
@@ -2131,7 +2155,7 @@ function boardReady(withHops) {
     if (state.idx !== idx) return;                       // moved on to another puzzle
     if (covered()) { setTimeout(go, 300); return; }
     if (!withHops || !P.introHop || !P.introHop.length) { timerStart(); return; }
-    setTimeout(() => hopWave(P.introHop, true).then(() => { if (state.idx === idx) timerStart(); }), 450);
+    setTimeout(() => introHops(P, idx, () => { if (state.idx === idx) timerStart(); }), 450);
   };
   go();
 }
@@ -2141,7 +2165,7 @@ function setupIntroPreview() {
   document.getElementById('helpOverlay').classList.remove('show');
   document.getElementById('introOverlay').classList.remove('show');
   if (EMBED) { setupPick(); return; }
-  const play = () => { if (P.introHop) hopWave(P.introHop, true); };
+  const play = () => { if (P.introHop) hopWave(P.introHop, true, INTRO_HOP_H); };
   setMsg('Intro preview. Tap the board to play it again.');
   setTimeout(play, 500);
   document.getElementById('board').addEventListener('click', play);
@@ -2182,7 +2206,7 @@ function setupPick() {
     if (e.data.type === 'danagram-play') {
       if (e.data.emoji) P.emoji = e.data.emoji.length ? e.data.emoji : null;
       if (e.data.confetti) P.confetti = e.data.confetti.length ? e.data.confetti : null;
-      if (PICK === 'intro') hopWave(cells, true);
+      if (PICK === 'intro') hopWave(cells, true, INTRO_HOP_H);
       else { confetti(P); hopWave(cells); }
     }
   });
@@ -2486,6 +2510,7 @@ function timerResume() {
   if (t.started && !t.done && !document.hidden && timerFrom === null) timerFrom = performance.now();
 }
 function timerOnMove() {
+  stopIntroHops();
   if (NOKEEP) return;
   const t = timerOf(state.idx);
   if (t.done || isSolved()) return;
@@ -2580,6 +2605,7 @@ function saveSession() {
 }
 
 function loadPuzzle(idx, withHops = false) {
+  stopIntroHops();
   if (state.pieces.length) sendPlay();           // update the row of the puzzle we're leaving
   saveSession();                                 // preserve the puzzle we're leaving
   cancelScore();                                 // a pending score belongs to that puzzle
