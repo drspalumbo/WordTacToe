@@ -2955,8 +2955,8 @@ document.getElementById('feedbackGo').addEventListener('click', () => feedbackOv
 feedbackOv.addEventListener('click', e => { if (e.target === feedbackOv) feedbackOv.classList.remove('show'); });
 
 // ------------------------------------------------- the New Year's note
-// The first puzzle a player finishes from Jan 1 to 7, 2027 brings an envelope, under
-// the win card; a tap opens it to Dave's letter. It waits there until it's opened, and
+// The first puzzle a player finishes from Jan 1 to 7, 2027 brings an envelope, sitting
+// on the win card; a tap opens it to Dave's letter. It waits there until it's opened, and
 // after that it's a small link on the win card for the rest of the week.
 // ?note=1 brings it on any date, without using it up.
 const NOTE_KEY = 'danagram_note_2027';           // 'due' once earned, 'read' once opened
@@ -2971,13 +2971,16 @@ function noteEarned() {
 }
 function renderNote() {
   const at = NOTE_PREVIEW ? 'due' : noteSeason() && store.get(NOTE_KEY);
-  document.getElementById('noteStrip').hidden = at !== 'due';
+  const perch = document.getElementById('notePerch');
+  perch.hidden = at !== 'due';
+  perch.style.visibility = '';
   document.getElementById('noteAgain').hidden = at !== 'read';
 }
 // the flap swings up, the letter slides out, and then it fills the card
 function openEnvelope() {
   if (noteOv.classList.contains('show')) return;
   if (!NOTE_PREVIEW) store.set(NOTE_KEY, 'read');
+  document.getElementById('notePerch').style.visibility = 'hidden';   // it's the one opening
   const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduce) { showLetter(); return; }
   noteOv.classList.remove('open');
@@ -3004,7 +3007,7 @@ function closeNote() {                           // back to the win card, which 
   noteOv.classList.remove('show');
   renderNote();
 }
-document.getElementById('noteStrip').addEventListener('click', openEnvelope);
+document.getElementById('notePerch').addEventListener('click', openEnvelope);
 document.getElementById('noteBody').addEventListener('scroll', noteMore, { passive: true });
 window.addEventListener('resize', noteMore);
 document.getElementById('noteClose').addEventListener('click', closeNote);
