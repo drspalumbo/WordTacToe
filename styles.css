@@ -905,8 +905,8 @@
      it's tapped, then opens (bigger) to the letter */
   #noteOverlay{position:fixed; inset:0; background:rgba(28,40,54,.45); display:none;
     align-items:center; justify-content:center; z-index:60; padding:20px;}
-  #noteOverlay, #notePerch{--env:var(--o3); --env-in:color-mix(in srgb, var(--o3) 78%, #22303F);
-    --env-flap:color-mix(in srgb, var(--o3) 90%, #22303F);}
+  /* each fold is one of the board's piece colors: flap, right, bottom, left */
+  #noteOverlay, #notePerch{--env-in:color-mix(in srgb, var(--o1) 72%, #22303F); --seam:58%; --fold:118.7deg;}
   #noteOverlay.show{display:flex;}
   #noteOverlay .card{padding:0; overflow:hidden; max-width:300px; width:100%;}
   #noteOverlay.open .card{max-width:410px;}
@@ -923,7 +923,7 @@
   #notePerch:focus-visible{outline:2px solid var(--ink); outline-offset:3px; border-radius:9px;}
   .env-mini{display:block;}
   .env-mini .env{margin:0; transform:scale(.589); transform-origin:0 0;}
-  .env-mini .env-front{clip-path:polygon(0 0, 50% 50%, 100% 0, 100% 100%, 0 100%);}
+  #notePerch{--seam:50%; --fold:123.1deg;}
   .env-mini .env-flap{height:54%;}
   .env-mini .env-seal{top:54%;}
   .env-text{position:absolute; left:0; right:0; bottom:6px; font-size:10.5px; font-weight:800; line-height:1.2; text-align:center;}
@@ -934,12 +934,14 @@
     background:#FCFDFC;}
   .env-letter i{display:block; height:5px; margin-bottom:9px; border-radius:3px; background:#B9C6D0;}
   .env-letter i:last-child{width:60%;}
-  .env-front{inset:0; border-radius:9px; background:var(--env); clip-path:polygon(0 0, 50% 58%, 100% 0, 100% 100%, 0 100%);}
-  .env-flap{left:0; right:0; top:0; height:64%; border-radius:9px 9px 0 0; background:var(--env-flap);
+  .env-front{inset:0; border-radius:9px; clip-path:polygon(0 0, 50% var(--seam), 100% 0, 100% 100%, 0 100%);
+    background:conic-gradient(at 50% var(--seam), var(--o3) var(--fold), var(--o4) calc(var(--fold) + .6deg) calc(360deg - var(--fold)),
+      var(--o2) calc(360.6deg - var(--fold)));}
+  .env-flap{left:0; right:0; top:0; height:64%; border-radius:9px 9px 0 0; background:var(--o1);
     clip-path:polygon(0 0, 100% 0, 50% 100%); transform-origin:50% 0;}
   /* sealed with a letter tile */
-  .env-seal{z-index:2; left:50%; top:64%; width:34px; height:34px; margin:-21px 0 0 -17px; border-radius:7px;
-    background:var(--accent); color:#fff; font-weight:800; font-size:19px; line-height:34px; text-align:center;}
+  .env-seal{z-index:2; left:50%; top:64%; width:34px; height:34px; margin:-21px 0 0 -17px; border-radius:7px; box-sizing:border-box;
+    background:var(--tile); border:1.5px solid var(--tile-line); color:var(--ink); font-weight:800; font-size:19px; line-height:31px; text-align:center;}
   /* a quick jiggle, then a rest */
   @keyframes envJiggle{
     0%, 22%, 100%{transform:rotate(7deg);}
