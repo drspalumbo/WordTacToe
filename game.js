@@ -2087,11 +2087,11 @@ function onWin(g) {
   const P = PUZZLES[state.idx];
   if (celebrate && P.hop && P.hop.length) {
     confetti(P);
-    hopWave(P.hop).then(openWinCard);  // the creator's letters hop, then the card
+    hopWave(P.hop).then(noteThenWinCard);  // the creator's letters hop, then the card
     return;
   }
-  openWinCard();
-  if (celebrate) confetti(P);
+  if (celebrate) { noteThenWinCard(); confetti(P); }
+  else openWinCard();
 }
 // The creator's chosen letters hop one after another, a real parabola each
 // (y = -4h·t(1-t), sampled), with a little squash on landing. Cells are 0-15 of the
@@ -2149,7 +2149,7 @@ function stopIntroHops() {
 function boardReady(withHops) {
   const idx = state.idx, P = PUZZLES[idx];
   if (isSolved() || NOKEEP) return;
-  const covered = () => ['helpOverlay', 'introOverlay', 'overlay', 'feedbackOverlay']
+  const covered = () => ['helpOverlay', 'introOverlay', 'overlay', 'feedbackOverlay', 'noteOverlay']
     .some(id => { const el = document.getElementById(id); return el && el.classList.contains('show'); });
   const go = () => {
     if (state.idx !== idx) return;                       // moved on to another puzzle
@@ -2577,6 +2577,7 @@ function openWinCard() {
   renderShare();
   renderRating();
   startCountdown();
+  document.getElementById('noteAgain').hidden = !(noteSeason() && store.get(NOTE_KEY));
   document.getElementById('overlay').classList.add('show');
 }
 
@@ -2952,6 +2953,68 @@ document.getElementById('feedbackCancel').addEventListener('click', () => feedba
 document.getElementById('feedbackGo').addEventListener('click', () => feedbackOv.classList.remove('show'));
 feedbackOv.addEventListener('click', e => { if (e.target === feedbackOv) feedbackOv.classList.remove('show'); });
 
+// ------------------------------------------------- the New Year's note
+// The first puzzle a player finishes from Jan 1 to 7, 2027 brings an envelope before
+// the win card; a tap opens it to Dave's letter. Once opened it's done, apart from a
+// link on the win card that week. Closed unopened, it comes back with the next solve.
+// ?note=1 shows it straight away, on any date, without using it up.
+const NOTE_KEY = 'danagram_note_2027';
+const NOTE_PREVIEW = /[?&]note=1/.test(location.search || '');
+const noteOv = document.getElementById('noteOverlay');
+function noteSeason() {
+  const d = new Date();
+  return !STARTER && !NOKEEP && d.getFullYear() === 2027 && d.getMonth() === 0 && d.getDate() <= 7;
+}
+function noteThenWinCard() {
+  if (noteSeason() && !store.get(NOTE_KEY)) showEnvelope(); else openWinCard();
+}
+function showEnvelope() {
+  noteOv.classList.remove('opening', 'open');
+  document.getElementById('noteEnvelope').hidden = false;
+  document.getElementById('noteLetter').hidden = true;
+  noteOv.setAttribute('aria-labelledby', 'noteTeaser');
+  noteOv.classList.add('show');
+}
+// the flap swings up, the letter slides out, and then it fills the card
+function openEnvelope() {
+  if (noteOv.classList.contains('opening')) return;
+  noteOv.classList.add('opening');
+  if (!NOTE_PREVIEW) store.set(NOTE_KEY, 1);
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  setTimeout(() => { if (noteOv.classList.contains('show')) showLetter(); }, reduce ? 0 : 1150);
+}
+function showLetter() {
+  document.getElementById('noteEnvelope').hidden = true;
+  document.getElementById('noteLetter').hidden = false;
+  document.getElementById('noteClose').textContent = isSolved() ? 'See my result' : 'Close';
+  noteOv.setAttribute('aria-labelledby', 'noteTitle');
+  noteOv.classList.add('show', 'open');
+  const body = document.getElementById('noteBody');
+  body.scrollTop = 0;
+  body.focus({ preventScroll: true });
+  noteMore();
+}
+// the bottom edge fades while there's more to read
+function noteMore() {
+  const b = document.getElementById('noteBody');
+  b.classList.toggle('more', b.scrollHeight - b.clientHeight - b.scrollTop > 4);
+}
+function closeNote() {
+  noteOv.classList.remove('show');
+  if (isSolved()) openWinCard();
+}
+document.getElementById('noteEnvelope').addEventListener('click', openEnvelope);
+document.getElementById('noteBody').addEventListener('scroll', noteMore, { passive: true });
+window.addEventListener('resize', noteMore);
+document.getElementById('noteClose').addEventListener('click', closeNote);
+document.getElementById('noteShare').addEventListener('click', closeNote);     // the win card is the share card
+document.getElementById('noteAgain').addEventListener('click', () => {
+  document.getElementById('overlay').classList.remove('show');
+  stopCountdown();
+  showLetter();
+});
+noteOv.addEventListener('click', e => { if (e.target === noteOv) closeNote(); });
+
 // ---------------------------------------------------------------- the menu
 function setMenu(open) {
   const m = document.getElementById('menu');
@@ -3019,6 +3082,7 @@ document.getElementById('introPlay').addEventListener('click', () => {
   document.getElementById('introOverlay').classList.remove('show');
   if (!store.get(HELP_SEEN)) showHelp();
 });
+if (NOTE_PREVIEW && !TUTORIAL) showEnvelope();
 if (TUTORIAL) { /* tutorial/tutorial.js takes it from here */ }
 else if (ARRANGE) setupArrange();
 else if (PREVIEW) setupPreview();

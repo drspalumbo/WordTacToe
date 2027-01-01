@@ -151,6 +151,13 @@
   font:inherit; font-size:13px; font-weight:700; color:var(--ink-soft); text-decoration:underline;
   text-underline-offset:3px; cursor:pointer; touch-action:manipulation;}
 .feedback-link:hover{color:var(--ink);}
+/* the win card's small links, side by side */
+.card-links{display:flex; justify-content:center; gap:6px;}
+.card-links .feedback-link{margin-left:0; margin-right:0;}
+.note-link{margin:10px 0 0; padding:4px 8px; border:0; background:transparent;
+  font:inherit; font-size:13px; font-weight:700; color:var(--accent); text-decoration:underline;
+  text-underline-offset:3px; cursor:pointer; touch-action:manipulation;}
+.note-link[hidden]{display:none;}
 #feedbackOverlay{position:fixed; inset:0; background:rgba(28,40,54,.45); display:none;
   align-items:center; justify-content:center; z-index:70; padding:20px;}
 #feedbackOverlay.show{display:flex;}
@@ -892,4 +899,66 @@
   @media (prefers-reduced-motion: reduce){
     .tile{transition:none;}
     .letter.nod,.letter.shake,.tile.jolt,.card{animation:none !important;}
+  }
+
+  /* the New Year's note: an envelope that shakes until it's tapped, then the letter */
+  #noteOverlay{position:fixed; inset:0; background:rgba(28,40,54,.45); display:none;
+    align-items:center; justify-content:center; z-index:60; padding:20px;
+    --env:var(--o3); --env-in:color-mix(in srgb, var(--o3) 78%, #22303F);
+    --env-flap:color-mix(in srgb, var(--o3) 90%, #22303F);}
+  #noteOverlay.show{display:flex;}
+  #noteOverlay .card{padding:0; overflow:hidden; max-width:300px; width:100%;}
+  #noteOverlay.open .card{max-width:410px;}
+  #noteEnvelope{display:block; width:100%; margin:0; padding:26px 20px 24px; border:0; background:transparent;
+    color:var(--ink); font:inherit; cursor:pointer; touch-action:manipulation;}
+  #noteEnvelope[hidden], #noteLetter[hidden]{display:none;}
+  #noteEnvelope:focus-visible{outline:2px solid var(--ink); outline-offset:-6px; border-radius:20px;}
+  .env-title{display:block; font-family:'Fraunces',serif; font-weight:620; font-size:25px; line-height:1.2;}
+  .env-hint{display:block; font-size:14px; font-weight:700; color:var(--ink-soft);}
+  .env{display:block; position:relative; width:190px; height:124px; margin:26px auto 22px; perspective:700px;
+    animation:envShake 2.2s ease-in-out .5s infinite;}
+  .env > span{position:absolute; display:block;}
+  .env-back{inset:0; border-radius:9px; background:var(--env-in);}
+  .env-letter{left:13px; right:13px; top:10px; height:104px; padding:18px 16px; border-radius:5px;
+    background:#FCFDFC;}
+  .env-letter i{display:block; height:5px; margin-bottom:9px; border-radius:3px; background:#B9C6D0;}
+  .env-letter i:last-child{width:60%;}
+  .env-front{inset:0; border-radius:9px; background:var(--env); clip-path:polygon(0 0, 50% 58%, 100% 0, 100% 100%, 0 100%);}
+  .env-flap{left:0; right:0; top:0; height:64%; border-radius:9px 9px 0 0; background:var(--env-flap);
+    clip-path:polygon(0 0, 100% 0, 50% 100%); transform-origin:50% 0;}
+  /* sealed with a letter tile */
+  .env-seal{left:50%; top:64%; width:34px; height:34px; margin:-21px 0 0 -17px; border-radius:7px;
+    background:var(--accent); color:#fff; font-weight:800; font-size:19px; line-height:34px; text-align:center;}
+  @keyframes envShake{
+    0%, 36%, 100%{transform:none;}
+    4%, 20%{transform:rotate(-5deg);}
+    12%, 28%{transform:rotate(5deg);}
+  }
+  #noteOverlay.opening .env{animation:none;}
+  #noteOverlay.opening .env-title, #noteOverlay.opening .env-hint{opacity:0; transition:opacity .2s;}
+  #noteOverlay.opening .env-seal{opacity:0; transition:opacity .15s;}
+  #noteOverlay.opening .env-flap{animation:envFlap .5s ease-in-out .1s both;}
+  #noteOverlay.opening .env-letter{animation:envLetter .55s cubic-bezier(.3,.9,.4,1) .55s both;}
+  /* past upright, the flap is behind the letter */
+  @keyframes envFlap{
+    0%{transform:rotateX(0); z-index:1;} 50%{z-index:1;} 51%{z-index:-1;}
+    100%{transform:rotateX(180deg); z-index:-1;}
+  }
+  @keyframes envLetter{to{transform:translateY(-62px);}}
+
+  #noteLetter{display:flex; flex-direction:column; max-height:calc(100vh - 40px); max-height:calc(100dvh - 40px);
+    animation:noteIn .3s ease-out both;}
+  @keyframes noteIn{from{opacity:0; transform:translateY(14px);}}
+  .note-body{flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
+    padding:26px 24px 8px; text-align:left; outline:none;}
+  .note-body.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 44px), transparent);
+    mask-image:linear-gradient(#000 calc(100% - 44px), transparent);}
+  .note-body p{margin:0 0 13px; color:var(--ink); font-size:15.5px; line-height:1.5;}
+  .note-body .note-sign{margin-bottom:6px; font-family:'Fraunces',serif; font-style:italic; font-size:19px;}
+  .note-body a, #noteShare{color:var(--accent); font-weight:700; text-decoration:underline; text-underline-offset:3px;}
+  #noteShare{display:inline; margin:0; padding:0; border:0; background:transparent; font-family:inherit;
+    font-size:inherit; line-height:inherit; cursor:pointer; touch-action:manipulation;}
+  #noteLetter .card-actions{flex:none; margin:0; padding:10px 24px 20px;}
+  @media (prefers-reduced-motion: reduce){
+    .env, #noteLetter, #noteOverlay.opening .env-flap, #noteOverlay.opening .env-letter{animation:none !important;}
   }
