@@ -2974,6 +2974,7 @@ function renderNote() {
   const perch = document.getElementById('notePerch');
   perch.hidden = at !== 'due';
   perch.style.visibility = '';
+  document.getElementById('winWrap').classList.toggle('perched', !perch.hidden);
   document.getElementById('noteAgain').hidden = at !== 'read';
 }
 // the flap swings up, the letter slides out, and then it fills the card
