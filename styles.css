@@ -970,6 +970,7 @@
   .note-body.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 44px), transparent);
     mask-image:linear-gradient(#000 calc(100% - 44px), transparent);}
   .note-body p{margin:0 0 13px; color:var(--ink); font-size:15.5px; line-height:1.5;}
+  .note-body strong{font-weight:800;}   /* the letter is already 500 or so */
   .note-body .note-sign{margin-bottom:6px; font-family:'Fraunces',serif; font-style:italic; font-size:19px;}
   .note-body a, #noteShare{color:var(--accent); font-weight:700; text-decoration:underline; text-underline-offset:3px;}
   #noteShare{display:inline; margin:0; padding:0; border:0; background:transparent; font-family:inherit;
