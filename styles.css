@@ -905,8 +905,10 @@
      it's tapped, then opens (bigger) to the letter */
   #noteOverlay{position:fixed; inset:0; background:rgba(28,40,54,.45); display:none;
     align-items:center; justify-content:center; z-index:60; padding:20px;}
-  /* each fold is one of the board's piece colors: flap, right, bottom, left */
-  #noteOverlay, #notePerch{--env-in:color-mix(in srgb, var(--o1) 72%, #22303F); --seam:58%; --fold:118.7deg;}
+  /* outside, the board's neutrals (the flap darkest); inside, the blue of a piece */
+  #noteOverlay, #notePerch{--env-in:var(--o3); --env-flap:color-mix(in srgb, var(--tile) 35%, var(--tile-line));
+    --env-side:color-mix(in srgb, var(--tile) 62%, var(--tile-line)); --env-foot:color-mix(in srgb, var(--tile) 80%, var(--tile-line));
+    --seam:58%; --fold:118.7deg;}
   #noteOverlay.show{display:flex;}
   #noteOverlay .card{padding:0; overflow:hidden; max-width:300px; width:100%;}
   #noteOverlay.open .card{max-width:410px;}
@@ -929,19 +931,19 @@
   .env-text{position:absolute; left:0; right:0; bottom:6px; font-size:10.5px; font-weight:800; line-height:1.2; text-align:center;}
   .env{display:block; position:relative; width:190px; height:124px; margin:0 auto; perspective:700px;}
   .env > span{position:absolute; display:block;}
-  .env-back{inset:0; border-radius:9px; background:var(--env-in);}
+  .env-back{inset:0 1px 1px; border-radius:9px; background:var(--env-in);}
   .env-letter{left:13px; right:13px; top:10px; height:104px; padding:18px 16px; border-radius:5px;
     background:#FCFDFC;}
   .env-letter i{display:block; height:5px; margin-bottom:9px; border-radius:3px; background:#B9C6D0;}
   .env-letter i:last-child{width:60%;}
   .env-front{inset:0; border-radius:9px; clip-path:polygon(0 0, 50% var(--seam), 100% 0, 100% 100%, 0 100%);
-    background:conic-gradient(at 50% var(--seam), var(--o3) var(--fold), var(--o4) calc(var(--fold) + .6deg) calc(360deg - var(--fold)),
-      var(--o2) calc(360.6deg - var(--fold)));}
-  .env-flap{left:0; right:0; top:0; height:64%; border-radius:9px 9px 0 0; background:var(--o1);
+    background:conic-gradient(at 50% var(--seam), var(--env-side) var(--fold), var(--env-foot) calc(var(--fold) + .6deg) calc(360deg - var(--fold)),
+      var(--env-side) calc(360.6deg - var(--fold)));}
+  .env-flap{left:0; right:0; top:0; height:64%; border-radius:9px 9px 0 0; background:var(--env-flap);
     clip-path:polygon(0 0, 100% 0, 50% 100%); transform-origin:50% 0;}
-  /* sealed with a letter tile */
+  /* sealed with an orange letter tile, the same in dark mode */
   .env-seal{z-index:2; left:50%; top:64%; width:34px; height:34px; margin:-21px 0 0 -17px; border-radius:7px; box-sizing:border-box;
-    background:var(--tile); border:1.5px solid var(--tile-line); color:var(--ink); font-weight:800; font-size:19px; line-height:31px; text-align:center;}
+    background:#F5C48C; color:#22303F; font-weight:800; font-size:19px; line-height:34px; text-align:center;}
   /* a quick jiggle, then a rest */
   @keyframes envJiggle{
     0%, 22%, 100%{transform:rotate(7deg);}
@@ -952,10 +954,11 @@
   #noteOverlay .env-flap{animation:envFlap .5s ease-in-out .4s both;}
   #noteOverlay .env-letter{animation:envLetter .5s cubic-bezier(.3,.9,.4,1) .85s both;}
   @keyframes envSeal{to{opacity:0;}}
-  /* past upright, the flap is behind the letter */
+  /* past upright, the flap shows its inside and is behind the letter */
   @keyframes envFlap{
-    0%{transform:rotateX(0); z-index:1;} 50%{z-index:1;} 51%{z-index:-1;}
-    100%{transform:rotateX(180deg); z-index:-1;}
+    0%{transform:rotateX(0); z-index:1; background:var(--env-flap);}
+    50%{z-index:1; background:var(--env-flap);} 50.1%{z-index:-1; background:var(--env-in);}
+    100%{transform:rotateX(180deg); z-index:-1; background:var(--env-in);}
   }
   @keyframes envLetter{to{transform:translateY(-62px);}}
 
